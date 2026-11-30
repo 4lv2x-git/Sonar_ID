@@ -169,3 +169,10 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+# TerrainData mezcla YAML con el heightmap en un bloque BINARIO (13M de bytes
+# NUL y 139k de CR): la regla *.asset unity-yaml (eol=lf) lo trata como texto
+# y algunas versiones/configuraciones de git reescriben los 0d0a del bloque
+# al materializarlo, y Unity no puede cargarlo ("Unknown error occurred").
+*TerrainData*.asset    -text -diff -merge binary
+# eol queda neutralizado: -text desactiva TODA conversion de fines de linea
+# aunque la regla *.asset unity-yaml siga marcando eol=lf para el patron.
