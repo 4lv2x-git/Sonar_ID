@@ -94,13 +94,20 @@ namespace SonarCrew.EditorTools
             // más de 50 m no existe en el periscopio.
             Mesh kelpMesh = EnsureKelpMesh();
             Material kelpMat = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Mat_Kelp_Malla.mat");
+            // r18: densidad pedida por el usuario — de 5 bolsas/62 matas a
+            // 9 bolsas/122 matas cubriendo bahía, paso de arcos, las tres
+            // terrazas, la aproximación a las minas y la meseta de la fosa.
             (Vector2, int)[] kelpForests =
             {
-                (new Vector2(-40f, 60f), 14),     // bahía oeste (view_02 a 25 m)
-                (new Vector2(30f, 30f), 10),       // bahía este
-                (new Vector2(40f, 45f), 8),        // boca de la bahía (r12: fuera del sea stack)
-                (new Vector2(0f, 445f), 18),       // terraza 1 (views 06/13)
-                (new Vector2(-45f, 635f), 12)      // terraza 3, junto al arco (view_07)
+                (new Vector2(-40f, 60f), 16),     // bahía oeste (view_02 a 25 m)
+                (new Vector2(30f, 30f), 12),      // bahía este
+                (new Vector2(40f, 45f), 10),      // boca de la bahía (r12: fuera del sea stack)
+                (new Vector2(-30f, 225f), 12),    // paso: antes del arco 1
+                (new Vector2(0f, 445f), 20),      // terraza 1 (views 06/13)
+                (new Vector2(45f, 530f), 14),     // terraza 2 (este)
+                (new Vector2(-45f, 635f), 14),    // terraza 3, junto al arco (view_07)
+                (new Vector2(-25f, 705f), 12),     // aproximación al campo de minas
+                (new Vector2(-20f, 1000f), 12)    // meseta de la fosa (vertedero)
             };
             int kelp = 0;
             if (kelpMesh != null && kelpMat != null)
@@ -508,7 +515,7 @@ namespace SonarCrew.EditorTools
             pedestal.name = "Pedestal_Tesoro";
             pedestal.GetComponent<MeshRenderer>().sharedMaterial = matRoca;
             pedestal.transform.SetParent(mapRoot, false);
-            pedestal.transform.localPosition = new Vector3(0f, -182.5f, 1150f);
+            pedestal.transform.localPosition = new Vector3(0f, -182.5f, TreasureZ);
             pedestal.transform.localScale = new Vector3(10f, 15f, 10f);
             SetLayerRecursive(pedestal, worldLayer);
 
@@ -523,7 +530,7 @@ namespace SonarCrew.EditorTools
             plazaInner.GetComponent<MeshRenderer>().sharedMaterial = matPiedraMedia;
             plazaInner.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             plazaInner.transform.SetParent(mapRoot, false);
-            plazaInner.transform.localPosition = new Vector3(0f, -188.0f, 1150f);
+            plazaInner.transform.localPosition = new Vector3(0f, -188.0f, TreasureZ);
             plazaInner.transform.localScale = new Vector3(24f, 1.2f, 24f);
 
             GameObject plazaOuter = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -532,7 +539,7 @@ namespace SonarCrew.EditorTools
             plazaOuter.GetComponent<MeshRenderer>().sharedMaterial = matPiedraClara;
             plazaOuter.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             plazaOuter.transform.SetParent(mapRoot, false);
-            plazaOuter.transform.localPosition = new Vector3(0f, -189.3f, 1150f);
+            plazaOuter.transform.localPosition = new Vector3(0f, -189.3f, TreasureZ);
             plazaOuter.transform.localScale = new Vector3(34f, 1.4f, 34f);
 
             // Faldón en piedra media: collar que rodea el pedestal, desde el
@@ -543,7 +550,7 @@ namespace SonarCrew.EditorTools
             faldon.GetComponent<MeshRenderer>().sharedMaterial = matPiedraMedia;
             faldon.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             faldon.transform.SetParent(mapRoot, false);
-            faldon.transform.localPosition = new Vector3(0f, -185.75f, 1150f);
+            faldon.transform.localPosition = new Vector3(0f, -185.75f, TreasureZ);
             faldon.transform.localScale = new Vector3(16f, 8.5f, 16f);
 
             // Aro dorado HUECO (r5): en r4 era un cubo macizo y leía como losa
@@ -564,7 +571,7 @@ namespace SonarCrew.EditorTools
                 float sign = (side % 2 == 0) ? 1f : -1f;
                 bar.transform.localPosition = new Vector3(
                     northSouth ? 0f : sign * aroOffset, -174.9f,
-                    northSouth ? 1150f + sign * aroOffset : 1150f);
+                    northSouth ? TreasureZ + sign * aroOffset : TreasureZ);
                 bar.transform.localScale = northSouth
                     ? new Vector3(aroOuter, aroHeight, barW)
                     : new Vector3(barW, aroHeight, aroOuter);
@@ -580,7 +587,7 @@ namespace SonarCrew.EditorTools
             pearl.GetComponent<MeshRenderer>().sharedMaterial =
                 matPerla != null ? matPerla : AssetDatabase.GetBuiltinExtraResource<Material>("Default-Material.mat");
             pearl.transform.SetParent(mapRoot, false);
-            pearl.transform.localPosition = new Vector3(0f, -173.9f, 1150f);
+            pearl.transform.localPosition = new Vector3(0f, -173.9f, TreasureZ);
             pearl.transform.localScale = Vector3.one * 3.5f;
 
             // Conchas alrededor de la plaza (r6: a escala real — a 2-3 m leían
@@ -591,7 +598,7 @@ namespace SonarCrew.EditorTools
                 float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
                 float rad = 6f + (float)rng.NextDouble() * 9f;
                 float x = Mathf.Cos(ang) * rad;
-                float z = 1150f + Mathf.Sin(ang) * rad;
+                float z = TreasureZ + Mathf.Sin(ang) * rad;
                 float y = HeightAt(x, z);
                 string path = (i % 2 == 0) ? PixShellPath : PixEmptyShellPath;
                 PlaceShell(mapRoot, path, "Concha_Tesoro_" + (i + 1).ToString("00"),
@@ -602,7 +609,7 @@ namespace SonarCrew.EditorTools
             // Faro del tesoro: luz cálida visible desde la fosa.
             GameObject luzGo = new GameObject("Luz_Tesoro");
             luzGo.transform.SetParent(mapRoot, false);
-            luzGo.transform.localPosition = new Vector3(0f, -168f, 1150f);
+            luzGo.transform.localPosition = new Vector3(0f, -168f, TreasureZ);
             Light luz = luzGo.AddComponent<Light>();
             luz.type = LightType.Point;
             luz.color = new Color(1f, 0.72f, 0.32f);
@@ -612,7 +619,7 @@ namespace SonarCrew.EditorTools
 
             GameObject luzCercaGo = new GameObject("Luz_Tesoro_Cerca");
             luzCercaGo.transform.SetParent(mapRoot, false);
-            luzCercaGo.transform.localPosition = new Vector3(0f, -173f, 1150f);
+            luzCercaGo.transform.localPosition = new Vector3(0f, -173f, TreasureZ);
             Light luzCerca = luzCercaGo.AddComponent<Light>();
             luzCerca.type = LightType.Point;
             luzCerca.color = new Color(1f, 0.78f, 0.47f);
@@ -624,7 +631,7 @@ namespace SonarCrew.EditorTools
             // quedaba en silueta y el marco degeneraba en bandeja a contraluz.
             GameObject luzSurGo = new GameObject("Luz_Tesoro_Sur");
             luzSurGo.transform.SetParent(mapRoot, false);
-            luzSurGo.transform.localPosition = new Vector3(-8f, -178f, 1142f);
+            luzSurGo.transform.localPosition = new Vector3(-8f, -178f, TreasureZ - 8f);
             Light luzSur = luzSurGo.AddComponent<Light>();
             luzSur.type = LightType.Point;
             luzSur.color = new Color(1f, 0.75f, 0.45f);
@@ -636,7 +643,7 @@ namespace SonarCrew.EditorTools
             // tiene que leerse como lo más luminoso de la cueva.
             GameObject luzPerlaGo = new GameObject("Luz_Perla");
             luzPerlaGo.transform.SetParent(mapRoot, false);
-            luzPerlaGo.transform.localPosition = new Vector3(0f, -171.5f, 1150f);
+            luzPerlaGo.transform.localPosition = new Vector3(0f, -171.5f, TreasureZ);
             Light luzPerla = luzPerlaGo.AddComponent<Light>();
             luzPerla.type = LightType.Point;
             luzPerla.color = new Color(1f, 0.85f, 0.6f);
@@ -772,10 +779,11 @@ namespace SonarCrew.EditorTools
             Vector2[] clusters =
             {
                 new Vector2(20f, 15f), new Vector2(-60f, 30f),      // bahía
-                new Vector2(-30f, 415f),                            // paso
+                new Vector2(-30f, 415f), new Vector2(15f, 375f),    // paso de arcos
                 new Vector2(35f, 455f), new Vector2(-40f, 505f),    // terraza 1
                 new Vector2(25f, 610f), new Vector2(-50f, 650f),    // terrazas 2-3
-                new Vector2(70f, 800f)                              // campo de minas
+                new Vector2(70f, 800f), new Vector2(-75f, 730f),   // campo de minas
+                new Vector2(-10f, 970f), new Vector2(-55f, 1040f)  // meseta de la fosa
             };
             int placed = 0;
             for (int c = 0; c < clusters.Length; c++)
@@ -907,10 +915,13 @@ namespace SonarCrew.EditorTools
                 else bounds.Encapsulate(r.bounds);
             }
             if (!any) return;
-            float delta = (floorY - sink) - bounds.min.y;
-            Vector3 local = go.transform.localPosition;
-            local.y += delta;
-            go.transform.localPosition = local;
+            // r18: mismo fix de coordenadas que SnapMinToFloor — floorY es Y de
+            // mapa y bounds es mundial; se convierte con la Y del padre y el
+            // delta se aplica en mundo, no sobre localPosition.
+            float parentY = go.transform.parent != null ? go.transform.parent.position.y : 0f;
+            float delta = (floorY + parentY - sink) - bounds.min.y;
+            Vector3 p = go.transform.position;
+            go.transform.position = new Vector3(p.x, p.y + delta, p.z);
         }
 
         private static void PlaceShell(Transform mapRoot, string path, string name,

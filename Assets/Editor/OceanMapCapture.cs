@@ -193,10 +193,10 @@ namespace SonarCrew.EditorTools
                 // Portal de la fosa: arco 4 en (0, 962), vano a −90.
                 GameView.AbsoluteY("view_09_portal_fosa", 0f, 930f, 16f, 0f, 32f, -90f, 50f),
                 // Interior de la fosa: desde dentro del pozo, de frente a la plaza.
-                GameView.AbsoluteY("view_10_fosa_interior", 0f, 1205f, 12f, 0f, -55f, -175f, 55f),
+                GameView.AbsoluteY("view_10_fosa_interior", 0f, 1256.5f, 12f, 0f, -55f, -175f, 55f),
                 // Tesoro desde el sur de la fosa, de frente al monumento.
-                GameView.AbsoluteY("view_11_tesoro_sur", 0f, 1190f, 12f, 0f, -40f, -176f, 50f),
-                GameView.AbsoluteY("view_12_tesoro_perfil", -18f, 1132f, 16f, 18f, 18f, -170f, 50f),
+                GameView.AbsoluteY("view_11_tesoro_sur", 0f, 1241.5f, 12f, 0f, -40f, -176f, 50f),
+                GameView.AbsoluteY("view_12_tesoro_perfil", -18f, 1183.5f, 16f, 18f, 18f, -170f, 50f),
                 // Picado del gancho sobre el bosque de kelp de la terraza 1.
                 GameView.Relative("view_13_gancho_terraza", 0f, 415f, 16f, 0f, -14f, 30f, 60f),
                 // Picado 12-18º sobre la puerta A desde el ESTE, cuerpos en
@@ -306,6 +306,40 @@ namespace SonarCrew.EditorTools
                 Debug.Log("DUMP contacto: " + n + " boundsMinMapY=" + minY.ToString("F1") +
                     " HeightAt=" + floor.ToString("F1") +
                     (minY > floor + 0.05f ? "  <<<< FLOTA (" + (minY - floor).ToString("F1") + " m)" : "  ok"));
+            }
+            // r18: volcado de ENTERRADOS — todo objeto cuyo punto más alto
+            // quede bajo el terreno de su huella (el usuario encontró assets
+            // invisibles bajo el mapa). Solo renderizadores: los tapones
+            // collider no cuentan.
+            // r18b: el test es por HUELLA (mínimo de HeightAt en las esquinas
+            // y el centro del bounds XZ), no por pivote: un derrumbo apoyado
+            // al pie del muro del portal queda bajo la cota del centro pero
+            // es visible desde la garganta; enterrado de verdad es quedar
+            // bajo el terreno en TODA la huella.
+            Vector3 rootPos = root.transform.position;
+            foreach (Transform child in root.transform)
+            {
+                // Las motas Flujo_* son sedimento en suspensión repartido por
+                // el VOLUMEN de la corriente (no props de suelo): las que caen
+                // dentro de una ladera quedan ocluidas por diseño.
+                if (child.name.StartsWith("Flujo_")) continue;
+                Renderer[] rends = child.GetComponentsInChildren<Renderer>();
+                if (rends.Length == 0) continue;
+                Bounds b = rends[0].bounds;
+                for (int rb = 1; rb < rends.Length; rb++) b.Encapsulate(rends[rb].bounds);
+                float mx0 = b.min.x - rootPos.x, mx1 = b.max.x - rootPos.x;
+                float mz0 = b.min.z - rootPos.z, mz1 = b.max.z - rootPos.z;
+                float minFloor = OceanMapSetup.HeightAt(mx0, mz0);
+                minFloor = Mathf.Min(minFloor, OceanMapSetup.HeightAt(mx1, mz0));
+                minFloor = Mathf.Min(minFloor, OceanMapSetup.HeightAt(mx0, mz1));
+                minFloor = Mathf.Min(minFloor, OceanMapSetup.HeightAt(mx1, mz1));
+                minFloor = Mathf.Min(minFloor,
+                    OceanMapSetup.HeightAt((mx0 + mx1) * 0.5f, (mz0 + mz1) * 0.5f));
+                float topMap = b.max.y - rootY;
+                if (topMap < minFloor - 0.5f)
+                    Debug.Log("DUMP enterrado: " + child.name + " top=" + topMap.ToString("F1") +
+                        " sueloHuella=" + minFloor.ToString("F1") +
+                        " (" + (minFloor - topMap).ToString("F1") + " m bajo tierra)");
             }
             Object.DestroyImmediate(dumpCam);
             Debug.Log("DUMP fin");

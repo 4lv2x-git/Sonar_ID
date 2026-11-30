@@ -19,14 +19,25 @@ namespace SonarCrew.EditorTools
         // ------------------------------------------------------ diseño (hito 3)
 
         // Posiciones de columnas (x, z) del bosque/eslalom, tal cual el hito 3.
+        // r18: TODAS dentro del corredor visible. Las diez de fuera (x
+        // 205-415, "bosque del este") quedaban sobre las mesetas del relieve
+        // ridged: el terreno alrededor creció y las tragó — assets enterrados
+        // que nadie ve (mismo arreglo que las rocas de r11). Ahora son sea
+        // stacks al pie del flanco o dentro del corredor, enhebrando la ruta
+        // pero fuera de los huecos de las puertas de minas y de los arcos.
         private static readonly Vector2[] ColumnXZ =
         {
-            new Vector2(-165f, 35f), new Vector2(72f, 20f),       // Z0, boca de la bahía (r9: a 19 m de la vista)
-            new Vector2(205f, -52f), new Vector2(232f, 48f),     // Z1, bosque del este
-            new Vector2(262f, -38f), new Vector2(290f, 58f),
-            new Vector2(318f, -55f), new Vector2(348f, 42f),
-            new Vector2(372f, -30f), new Vector2(398f, 55f),
-            new Vector2(415f, 20f)
+            new Vector2(72f, 20f),       // Z0 boca de la bahía (sujeto de view_03)
+            new Vector2(-48f, 55f),     // Z0 bahía oeste
+            new Vector2(55f, 205f),     // Z1 antes del arco 1 (este)
+            new Vector2(-60f, 285f),    // Z1 tras el arco 1 (oeste)
+            new Vector2(52f, 365f),     // Z1 paso de arcos (este)
+            new Vector2(-70f, 465f),    // Z2 terraza 1 (oeste)
+            new Vector2(62f, 565f),     // Z2 terraza 2 (este)
+            new Vector2(-65f, 645f),    // Z2 terraza 3 (oeste, junto al arco)
+            new Vector2(-95f, 745f),    // Z3 junto a la puerta A (oeste de su línea)
+            new Vector2(95f, 835f),     // Z3 junto a la puerta C (este de su línea)
+            new Vector2(-75f, 940f)     // Z4 meseta de la fosa (oeste)
         };
 
         // Arcos (x, z); la Y se muestrea del terreno en el montaje.
@@ -69,49 +80,58 @@ namespace SonarCrew.EditorTools
         // Rocas de juego (x, z) del hito 3; Y = muestreo del terreno.
         // r11: las que estaban dentro de las paredes se traen al corredor o a
         // la base del flanco (visible y jugable), no enterradas en la roca.
+        // r18: quedaban SEIS aún fuera (150/230/−96/−100 en la bahía y
+        // 110/140 en terrazas-minas), sobre las mesetas del relieve ridged:
+        // el terreno las creció encima (assets enterrados que nadie ve).
+        // Todas dentro del corredor ahora.
         private static readonly Vector2[] RockXZ =
         {
-            new Vector2(-100f, -50f), new Vector2(150f, 15f), new Vector2(66f, 96f),
-            new Vector2(-96f, -18f), new Vector2(230f, 60f), new Vector2(-43f, 118f),
-            new Vector2(52f, 448f), new Vector2(-80f, 470f), new Vector2(75f, 500f), new Vector2(110f, 490f),
+            new Vector2(-45f, -15f), new Vector2(40f, 60f), new Vector2(66f, 96f),
+            new Vector2(-50f, 35f), new Vector2(30f, 85f), new Vector2(-43f, 118f),
+            new Vector2(52f, 448f), new Vector2(-80f, 470f), new Vector2(75f, 500f), new Vector2(55f, 480f),
             new Vector2(-58f, 545f), new Vector2(62f, 575f), new Vector2(-72f, 600f),
             new Vector2(48f, 685f), new Vector2(-45f, 655f), new Vector2(95f, 670f),
-            new Vector2(-95f, 755f), new Vector2(140f, 800f), new Vector2(-100f, 868f),
+            new Vector2(-95f, 755f), new Vector2(85f, 790f), new Vector2(-100f, 868f),
             new Vector2(-38f, 1005f), new Vector2(40f, 1045f), new Vector2(-25f, 1102f),
             new Vector2(18f, 1180f)
         };
 
         // Corrientes: posición, tamaño y config (tal cual el hito 3).
+        // r18: la banda ALTA del corredor lleva corrientes que empujan HACIA
+        // ATRÁS (hacia la bahía, −z), no hacia abajo: volar por encima de los
+        // obstáculos ya no es la ruta fácil — la corriente te frena y te
+        // devuelve; para avanzar hay que descender y enhebrar arcos, agujas
+        // y puertas de minas. La banda cubre y ∈ [−36, +8]: por encima de la
+        // altura de vuelo libre, por debajo del techo collider (+15).
         private static readonly Vector3[] CurrentPositions =
         {
             new Vector3(0f, -25f, 360f), new Vector3(0f, -30f, 500f),
             new Vector3(0f, -83f, 640f), new Vector3(0f, -80f, 815f),
-            // r11: corrientes de techo que empujan hacia abajo — volar alto ya
-            // no es la ruta fácil: te empujan al lecho, entre los obstáculos.
-            new Vector3(0f, -52f, 300f),    // techo del paso de arcos
-            new Vector3(0f, -62f, 560f),    // techo de las terrazas
-            new Vector3(0f, -60f, 800f)     // techo del campo de minas
+            new Vector3(0f, -14f, 130f),     // banda alta: bahía
+            new Vector3(0f, -14f, 400f),     // banda alta: paso de arcos
+            new Vector3(0f, -14f, 640f),     // banda alta: terrazas
+            new Vector3(0f, -15f, 790f)      // banda alta: campo de minas
         };
         private static readonly Vector3[] CurrentSizes =
         {
             new Vector3(140f, 40f, 120f), new Vector3(160f, 40f, 60f),
             new Vector3(34f, 28f, 34f), new Vector3(170f, 45f, 180f),
-            new Vector3(140f, 50f, 100f), new Vector3(160f, 60f, 110f),
-            new Vector3(200f, 50f, 120f)
+            new Vector3(180f, 44f, 260f), new Vector3(190f, 44f, 260f),
+            new Vector3(200f, 44f, 240f), new Vector3(210f, 44f, 200f)
         };
         private static readonly string[] CurrentConfigPaths =
         {
             CurrentLateralSuavePath, CurrentLateralFuertePath,
             CurrentVerticalSubidaPath, CurrentMinasLateralPath,
-            CurrentVerticalBajadaPath, CurrentVerticalBajadaPath,
-            CurrentVerticalBajadaPath
+            CurrentTechoAtrasPath, CurrentTechoAtrasPath,
+            CurrentTechoAtrasPath, CurrentTechoAtrasPath
         };
         private static readonly string[] CurrentNames =
         {
             "Corriente_Z1_LateralSuave", "Corriente_Z2_LateralFuerte",
             "Corriente_Z2_Vertical", "Corriente_Z3_MinasLateral",
-            "Corriente_Techo_Paso", "Corriente_Techo_Terrazas",
-            "Corriente_Techo_Minas"
+            "Corriente_Alta_Bahia", "Corriente_Alta_PasoArcos",
+            "Corriente_Alta_Terrazas", "Corriente_Alta_Minas"
         };
 
         // ---------------------------------------------------- estructura base
@@ -455,7 +475,12 @@ namespace SonarCrew.EditorTools
         {
             Renderer renderer = go.GetComponentInChildren<Renderer>();
             if (renderer == null) return;
-            float delta = (floorY - sink) - renderer.bounds.min.y;
+            // r18: HeightAt devuelve Y de MAPA pero bounds es mundial. Si el
+            // MapRoot lleva offset propio (el usuario lo movió y el dressing
+            // entero quedó hundido), el objetivo se convierte con la Y real
+            // del padre antes de comparar con el bounds.
+            float parentY = go.transform.parent != null ? go.transform.parent.position.y : 0f;
+            float delta = (floorY + parentY - sink) - renderer.bounds.min.y;
             Vector3 p = go.transform.position;
             go.transform.position = new Vector3(p.x, p.y + delta, p.z);
         }
