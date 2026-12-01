@@ -6,22 +6,20 @@ using SonarCrew.Submarine;
 namespace SonarCrew.UI
 {
     /// <summary>
-    /// Pantalla de resultado (hito 4 y 5): victoria al recuperar el tesoro y
-    /// derrota por daño extremo o inundación. Se muestra cuando `GameFlow` deja
-    /// de estar jugando y recuerda cómo reiniciar. Se construye en tiempo de
-    /// ejecución, como el resto del HUD provisional, para no depender de prefabs
-    /// ni de TextMeshPro.
+    /// Pantalla de resultado (hito 4 y 5, vestida en el 6b): victoria al
+    /// recuperar el tesoro y derrota por daño extremo o inundación. Se muestra
+    /// cuando `GameFlow` deja de estar jugando y recuerda cómo reiniciar.
+    /// Tipografía grande con contorno y banda de color (HudStyle, hito 6b).
     /// </summary>
     public class VictoryHUD : MonoBehaviour
     {
         private const int CanvasSortingOrder = 100;
 
-        private static Font _font;
-
         private Canvas _canvas;
         private Text _title;
         private Text _subtitle;
         private Text _hint;
+        private Image _titleBand;
 
         private void Awake()
         {
@@ -35,16 +33,18 @@ namespace SonarCrew.UI
 
             if (state == GameState.Victory)
             {
-                SetText(_title, "¡TESORO RECUPERADO!");
+                HudStyle.SetText(_title, "¡TESORO RECUPERADO!");
                 _title.color = new Color(1f, 0.84f, 0.35f);
-                SetText(_subtitle, "La tripulación vuelve a casa con el cofre.");
+                if (_titleBand != null) _titleBand.color = new Color(0.95f, 0.7f, 0.2f, 0.22f);
+                HudStyle.SetText(_subtitle, "La tripulación vuelve a casa con el cofre.");
                 SetVisible(true);
             }
             else if (state == GameState.Defeat)
             {
-                SetText(_title, "SUBMARINO PERDIDO");
+                HudStyle.SetText(_title, "SUBMARINO PERDIDO");
                 _title.color = new Color(1f, 0.42f, 0.35f);
-                SetText(_subtitle, DescribeDefeat());
+                if (_titleBand != null) _titleBand.color = new Color(0.9f, 0.25f, 0.18f, 0.25f);
+                HudStyle.SetText(_subtitle, DescribeDefeat());
                 SetVisible(true);
             }
             else
@@ -77,84 +77,43 @@ namespace SonarCrew.UI
 
         private void Build()
         {
-            GameObject canvasObject = new GameObject("HUD_Resultado", typeof(Canvas), typeof(CanvasScaler));
-            canvasObject.transform.SetParent(transform, false);
-
-            _canvas = canvasObject.GetComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = CanvasSortingOrder;
-
-            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            Canvas canvas = HudStyle.CreateCanvas("HUD_Resultado", transform, CanvasSortingOrder);
+            _canvas = canvas;
+            Transform root = canvas.transform;
 
             GameObject backdrop = new GameObject("Fondo", typeof(RectTransform), typeof(Image));
             RectTransform backdropRect = backdrop.GetComponent<RectTransform>();
-            backdropRect.SetParent(canvasObject.transform, false);
+            backdropRect.SetParent(root, false);
             backdropRect.anchorMin = Vector2.zero;
             backdropRect.anchorMax = Vector2.one;
             backdropRect.offsetMin = Vector2.zero;
             backdropRect.offsetMax = Vector2.zero;
             Image backdropImage = backdrop.GetComponent<Image>();
-            backdropImage.color = new Color(0.02f, 0.06f, 0.09f, 0.82f);
+            backdropImage.color = new Color(0.02f, 0.06f, 0.09f, 0.86f);
             backdropImage.raycastTarget = false;
 
-            _title = CreateText(backdrop.transform, "Titulo", 64, new Color(1f, 0.84f, 0.35f), TextAnchor.MiddleCenter);
-            Anchor(_title.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 70f), new Vector2(0f, 110f));
+            // Banda de color detrás del título: da presencia al mensaje sin
+            // tapar lo que pasa detrás (sigue siendo translúcida).
+            _titleBand = HudStyle.CreateSolid(backdrop.transform, "Banda", new Vector2(0f, 0.5f),
+                new Vector2(1f, 0.5f), new Color(0.95f, 0.7f, 0.2f, 0.22f));
+            _titleBand.rectTransform.offsetMin = new Vector2(0f, -96f);
+            _titleBand.rectTransform.offsetMax = new Vector2(0f, 96f);
 
-            _subtitle = CreateText(backdrop.transform, "Motivo", 28, new Color(0.88f, 0.93f, 1f), TextAnchor.MiddleCenter);
-            Anchor(_subtitle.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -10f), new Vector2(0f, 60f));
+            _title = HudStyle.CreateText(backdrop.transform, "Titulo", 76, new Color(1f, 0.84f, 0.35f),
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+            HudStyle.Anchor(_title.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 96f), new Vector2(0f, 110f));
 
-            _hint = CreateText(backdrop.transform, "Ayuda", 30, Color.white, TextAnchor.MiddleCenter);
-            Anchor(_hint.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -90f), new Vector2(0f, 60f));
+            _subtitle = HudStyle.CreateText(backdrop.transform, "Motivo", 32, new Color(0.88f, 0.93f, 1f),
+                TextAnchor.MiddleCenter, FontStyle.Normal);
+            HudStyle.Anchor(_subtitle.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(0f, 56f));
+
+            _hint = HudStyle.CreateText(backdrop.transform, "Ayuda", 36, Color.white,
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+            HudStyle.Anchor(_hint.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -84f), new Vector2(0f, 60f));
             _hint.text = "[Y] volver a jugar";
-        }
-
-        private static Text CreateText(Transform parent, string objectName, int fontSize, Color color, TextAnchor alignment)
-        {
-            GameObject textObject = new GameObject(objectName, typeof(RectTransform), typeof(Text));
-            RectTransform rect = textObject.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-
-            Text text = textObject.GetComponent<Text>();
-            text.font = HudFont;
-            text.fontSize = fontSize;
-            text.alignment = alignment;
-            text.color = color;
-            text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            return text;
-        }
-
-        private static void Anchor(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax, Vector2 offset, Vector2 size)
-        {
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = offset;
-            rect.sizeDelta = size;
-        }
-
-        private static void SetText(Text target, string value)
-        {
-            if (target != null && target.text != value)
-                target.text = value;
-        }
-
-        private static Font HudFont
-        {
-            get
-            {
-                if (_font != null) return _font;
-
-                _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                if (_font == null)
-                    _font = Font.CreateDynamicFontFromOSFont("Arial", 18);
-                return _font;
-            }
         }
     }
 }
