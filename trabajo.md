@@ -38,6 +38,7 @@ Reglas de convivencia:
 | 6b — Pulido, HUD y audio | B | Pendiente | Bloqueado por el hito 3 de A para los *blips* |
 | 7a — PlayMode y playtest | A | Pendiente | |
 | 7b — EditMode de reglas | B | Pendiente | |
+| Extra — Cuerpos de tripulante (modelos y animaciones) | A (montaje) | Hecho (sin commitear) | 4 cuerpos humanoides con locomoción; ver notas del extra en §3 |
 
 ## 2. Contratos compartidos
 
@@ -94,6 +95,14 @@ Notas del hito 6a (cerrado el 2026-12-01, rama `feat/hito-6-a`):
 Riesgo descubierto en el 6a para el hito 3 (ver `§8`): al viajar, `WorldRoot` sigue la pose inversa del proxy, así que el casco recorre el diseño al doble de ritmo que `MapPosition` acumula (vista del interior y colisionas coinciden entre sí; `MapPosition` queda a la mitad de la coordenada de diseño real del proxy). El sónar y el marcador del mapa de papel tienen que decidir la coordenada canónica (convertir con `MapRoot.worldToLocal` o ajustar la acumulación del frame); verificarlo en el playtest del 7a.
 
 Notas del hito 6a: las corrientes aplican fuerza al proxy; las minas aplican impulso al proxy. Ninguna malla del mapa puede quedar fuera del `WorldRoot`.
+
+Notas del extra — cuerpos de tripulante (cerrado el 2026-12-01, sin commitear):
+
+- Un modelo visible por slot con animaciones de locomoción: Floreswa `male01_3`/`male02_3`/`male03_1`/`male03_2` reimportados como Humanoid (mapeo automático válido, 23 huesos), escalados a 1,8 m (los FBX miden 2,73 m) y orientados a +Z. Animaciones: clips humanoides de Kevin Iglesias "Human Animations" (Idle, Walk/Run en 8 direcciones, Sprint en 5, Jump, Fall), con loopTime activado; el blend es 2D cartesiano libre por SpeedX/SpeedY en m/s medidos con los gemelos [RM].
+- Nuevos archivos: `Scripts/Multiplayer/CrewBodyDriver.cs` (runtime: velocidad del `CharacterController` del walker → Animator en `LateUpdate`; `CrewController` queda intacto) y `Editor/CrewModelsSetup.cs` (menú «SonarCrew/Modelos de tripulante»: preparar FBX, montar y validar, capturas, sonda en play). Assets generados: `Animation/Crew/CrewLocomotion.controller`, `Prefabs/CrewBody_0..3`, capas `Crew0..Crew3` (índices 12-15) y montaje en `Bootstrap` (cuerpo `Cuerpo` bajo cada `PlayerSlot_i`, pies al fondo de la cápsula).
+- El propio jugador no ve su cuerpo: cada `PlayerCamera_i` excluye su capa `CrewN`; el resto de la tripulación sí lo ve. Los cuerpos no llevan colliders: el walker sigue siendo el único volumen del jugador.
+- Sonda en play (`PlayProbeCli`): activa los 4 slots sin mandos destruyendo el `GameFlow` de la sonda y camina con `InputRouter.simulatedInput`; verificados walk real en 3/4 slots y FPV limpia (nada del cuerpo propio, tripulantes ajenos visibles). Pendiente conocido y preexistente: el walker del slot 2 (spawn (-2,1,2)) choca con la máquina al caminar hacia +Z; es cosa del interior (B), no del cuerpo.
+- Revisión visual con subagentes de visión sobre `Captures/crew` (9 poses de editor + 5 de play): retarget correcto, mallas íntegras, cero píxeles magenta, pies apoyados.
 
 ## 4. Persona B — estaciones, estado y UI
 
