@@ -43,7 +43,7 @@ namespace SonarCrew.EditorTools
         private const string CurrentLateralFuertePath = DataFolder + "/CurrentConfig_LateralFuerte.asset";
         private const string CurrentVerticalSubidaPath = DataFolder + "/CurrentConfig_VerticalSubida.asset";
         private const string CurrentMinasLateralPath = DataFolder + "/CurrentConfig_MinasLateral.asset";
-        private const string CurrentVerticalBajadaPath = DataFolder + "/CurrentConfig_VerticalBajada.asset";
+        private const string CurrentTechoAtrasPath = DataFolder + "/CurrentConfig_TechoAtras.asset";
 
         // Assets importados (se instancian; los paquetes no se modifican).
         private const string PolyRoot = "Assets/PolyOne/Rocks Stylized/Prefabs";
@@ -123,7 +123,11 @@ namespace SonarCrew.EditorTools
             new Bounds(new Vector3(0f, -95f, 575f), new Vector3(700f, 210f, 1350f));
 
         // Tesoro único (el hueco del hito 4 de B queda 0,5 m sobre el pedestal).
-        public static readonly Vector3 TreasureSpot = new Vector3(0f, -174.5f, 1150f);
+        // r18: Z del monumento — el usuario lo movió a mano +51,5 m (de 1150
+        // a 1201,5, más adentro de la gruta, bajo las losas); se traslada al
+        // generador para que regenerar no lo revierta.
+        internal const float TreasureZ = 1201.5f;
+        public static readonly Vector3 TreasureSpot = new Vector3(0f, -174.5f, TreasureZ);
 
         private const int Seed = 61127;
 
@@ -132,12 +136,12 @@ namespace SonarCrew.EditorTools
         private static readonly uint SeedU = (uint)Seed;
 
         // Conteos esperados por la validación. r11: 21 minas (15 de puertas +
-        // 6 de la boca de la gruta) y 7 corrientes (las 4 del hito 3 más las
-        // tres de techo que empujan hacia abajo).
+        // 6 de la boca de la gruta) y 8 corrientes (las 4 del hito 3 más las
+        // 4 de la banda alta que empujan hacia atrás).
         private const int RockCount = 23;
         private const int ColumnCount = 11;
         private const int ArchCount = 4;
-        private const int CurrentCount = 7;
+        private const int CurrentCount = 8;
         private const int MineCount = 21;
         private const float MinMineSeparation = 12f;
 
@@ -181,15 +185,19 @@ namespace SonarCrew.EditorTools
             EnsureMaterial("Mat_Madera_Hundida", new Color(0.30f, 0.24f, 0.17f), 0.25f);
             EnsureMaterial("Mat_Sedimento", new Color(0.16f, 0.28f, 0.34f), 0.05f);
 
-            // Corrientes de techo (r11): crean el config de bajada si no existe.
-            CurrentConfig bajada = AssetDatabase.LoadAssetAtPath<CurrentConfig>(CurrentVerticalBajadaPath);
-            if (bajada == null)
+            // Corrientes de la banda alta (r18): empujan HACIA ATRÁS (−z, a
+            // la bahía) para que volar sobre los obstáculos no sea la ruta
+            // fácil. Fuerza reasignada SIEMPRE (trampa idempotente: un asset
+            // existente con la fuerza antigua quedaba vivo para siempre).
+            CurrentConfig techoAtras = AssetDatabase.LoadAssetAtPath<CurrentConfig>(CurrentTechoAtrasPath);
+            if (techoAtras == null)
             {
-                bajada = ScriptableObject.CreateInstance<CurrentConfig>();
-                bajada.force = new Vector3(0f, -2.5f, 0f);
-                AssetDatabase.CreateAsset(bajada, CurrentVerticalBajadaPath);
-                AssetDatabase.SaveAssets();
+                techoAtras = ScriptableObject.CreateInstance<CurrentConfig>();
+                AssetDatabase.CreateAsset(techoAtras, CurrentTechoAtrasPath);
             }
+            techoAtras.force = new Vector3(0f, 0f, -2.5f);
+            EditorUtility.SetDirty(techoAtras);
+            AssetDatabase.SaveAssets();
 
             // Emisiones y ajustes idempotentes (solo si aún no están).
             Material matFlujo = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Mat_Flujo.mat");
@@ -573,7 +581,7 @@ namespace SonarCrew.EditorTools
             }
 
             // Terraza del tesoro: rellano a −185 alrededor del pedestal (0, 1150).
-            float terrace = 1f - Smooth01(Mathf.Clamp01(new Vector2(x, z - 1150f).magnitude / 22f));
+            float terrace = 1f - Smooth01(Mathf.Clamp01(new Vector2(x, z - TreasureZ).magnitude / 22f));
             y = Mathf.Lerp(y, Mathf.Max(y, -185f), terrace);
 
             // Portal de la fosa: muro sur con hueco de 26 m en x ∈ (−13, 13).

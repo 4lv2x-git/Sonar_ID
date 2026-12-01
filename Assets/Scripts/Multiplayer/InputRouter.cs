@@ -28,6 +28,35 @@ namespace SonarCrew.Multiplayer
         [SerializeField] private float debugWheel;
         [SerializeField] private Vector2 debugMove;
 
+        /// <summary>
+        /// Entrada simulada para las validaciones por lotes del editor: en
+        /// batch el editor no bombea los updates del Input System y los
+        /// eventos de un gamepad virtual nunca llegan al juego. Cuando
+        /// <see cref="simulatedInput"/> está asignada el router lee de ahí y
+        /// no de los mandos; en partida nunca se asigna (la entrada es la
+        /// costura entre el juego y los dispositivos, §3 del AGENTS.md).
+        /// Los campos "Pressed" duran un frame de juego: quien inyecta la
+        /// entrada los baja en cuanto el frame los ha consumido.
+        /// </summary>
+        public struct SimulatedInput
+        {
+            public Vector2 move;
+            public Vector2 look;
+            public float thrustForward;
+            public float thrustBackward;
+            public bool interactPressed;
+            public bool interactHeld;
+            public bool jumpPressed;
+            public bool sprintHeld;
+            public bool attackPressed;
+            public bool attackHeld;
+            public bool ascendHeld;
+            public bool descendHeld;
+        }
+
+        /// <summary>Solo la asignan las herramientas de validación del editor.</summary>
+        public static SimulatedInput? simulatedInput;
+
         private readonly PlayerSlot[] _slots = new PlayerSlot[4];
         private readonly Gamepad[] _pads = new Gamepad[4];
 
@@ -132,6 +161,8 @@ namespace SonarCrew.Multiplayer
 
         public Vector2 GetMove(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.move;
+
             Gamepad pad = Pad(slot);
             if (pad == null) return Vector2.zero;
 
@@ -143,60 +174,80 @@ namespace SonarCrew.Multiplayer
 
         public Vector2 GetLook(int slot)
         {
+            if (simulatedInput != null) return ApplyDeadzone(simulatedInput.Value.look);
+
             Gamepad pad = Pad(slot);
             return pad != null ? ApplyDeadzone(pad.rightStick.ReadValue()) : Vector2.zero;
         }
 
         public bool GetInteractPressed(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.interactPressed;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.buttonNorth.wasPressedThisFrame;
         }
 
         public bool GetInteractHeld(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.interactHeld;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.buttonNorth.isPressed;
         }
 
         public bool GetJumpPressed(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.jumpPressed;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.buttonSouth.wasPressedThisFrame;
         }
 
         public bool GetSprintHeld(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.sprintHeld;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.leftStickButton.isPressed;
         }
 
         public float GetWheel(int slot)
         {
+            if (simulatedInput != null) return ApplyDeadzone(simulatedInput.Value.look.x);
+
             Gamepad pad = Pad(slot);
             return pad != null ? ApplyDeadzone(pad.rightStick.x.ReadValue()) : 0f;
         }
 
         public float GetThrustForward(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.thrustForward;
+
             Gamepad pad = Pad(slot);
             return pad != null ? pad.rightTrigger.ReadValue() : 0f;
         }
 
         public float GetThrustBackward(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.thrustBackward;
+
             Gamepad pad = Pad(slot);
             return pad != null ? pad.leftTrigger.ReadValue() : 0f;
         }
 
         public bool GetAscendHeld(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.ascendHeld;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.dpad.up.isPressed;
         }
 
         public bool GetDescendHeld(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.descendHeld;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.dpad.down.isPressed;
         }
@@ -206,12 +257,16 @@ namespace SonarCrew.Multiplayer
         /// <summary>Botón oeste: accionar la estación que se está operando.</summary>
         public bool GetAttackPressed(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.attackPressed;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.buttonWest.wasPressedThisFrame;
         }
 
         public bool GetAttackHeld(int slot)
         {
+            if (simulatedInput != null) return simulatedInput.Value.attackHeld;
+
             Gamepad pad = Pad(slot);
             return pad != null && pad.buttonWest.isPressed;
         }

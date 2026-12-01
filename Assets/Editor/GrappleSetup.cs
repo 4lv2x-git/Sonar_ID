@@ -46,8 +46,10 @@ namespace SonarCrew.EditorTools
                 return;
             }
 
-            // La sala del gancho pierde el cable y la cámara: se queda solo el cabestrante.
-            SubmarineInteriorBuilder.BuildInterior();
+            // El interior es un artefacto manual de A: aquí no se reconstruye. La
+            // estación del gancho ya vive en la escena y pierde el cable y la
+            // cámara, que pasan a colgar del casco.
+            RemoveInteriorRig();
 
             Scene scene = EditorSceneManager.GetActiveScene();
             if (scene.path != BootstrapPath)
@@ -72,6 +74,44 @@ namespace SonarCrew.EditorTools
 
             Debug.Log("[Gancho] Montado bajo el casco: cable, punta y cámara cuelgan del proxy a " +
                       DropBelowHull + " m del centro. La estación de la sala solo acciona el cabestrante.");
+        }
+
+        /// <summary>
+        /// Quita del interior el aparejo del gancho que dibuja la herramienta del
+        /// mapa de A (objeto `GanchoRecolector` con cable, punta y cámara): con la
+        /// pieza en el casco habría dos ganchos y el de la sala ganaría el registro
+        /// del localizador sin moverse con el submarino. La estación se queda.
+        /// </summary>
+        private static void RemoveInteriorRig()
+        {
+            Scene interior = SceneManager.GetSceneByPath(InteriorPath);
+            bool opened = false;
+            if (!interior.IsValid() || !interior.isLoaded)
+            {
+                interior = EditorSceneManager.OpenScene(InteriorPath, OpenSceneMode.Single);
+                opened = true;
+            }
+
+            int removed = 0;
+            foreach (GameObject root in interior.GetRootGameObjects())
+            {
+                foreach (GrappleHook hook in root.GetComponentsInChildren<GrappleHook>(true))
+                {
+                    if (hook == null) continue;
+                    Debug.Log("[Gancho] Retirado el aparejo del interior ('" + hook.name + "'): " +
+                              "el gancho cuelga del casco.");
+                    Object.DestroyImmediate(hook.gameObject);
+                    removed++;
+                }
+            }
+
+            if (removed > 0)
+            {
+                EditorSceneManager.MarkSceneDirty(interior);
+                EditorSceneManager.SaveScene(interior);
+            }
+
+            if (opened) EditorSceneManager.CloseScene(interior, true);
         }
 
         /// <summary>

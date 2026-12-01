@@ -71,10 +71,23 @@ namespace SonarCrew.Stations
             // en su rect de pantalla dividida mientras ocupa la estación.
             GrappleHook rig = Hook;
             Camera crewCamera = crew != null ? crew.CrewCamera : null;
-            if (rig == null || crewCamera == null) return;
+            if (rig == null)
+            {
+                Debug.LogWarning("GrappleStation: no hay GrappleHook; la vista del gancho no se cede.");
+                return;
+            }
+            if (crewCamera == null)
+            {
+                Debug.LogWarning("GrappleStation: el tripulante no tiene cámara; no se cede la vista.");
+                return;
+            }
 
             Camera view = rig.ViewCamera;
-            if (view == null) return;
+            if (view == null)
+            {
+                Debug.LogWarning("GrappleStation: el gancho no tiene cámara asignada; la vista no se cede.");
+                return;
+            }
 
             view.rect = crewCamera.rect;
             view.depth = crewCamera.depth + 10;

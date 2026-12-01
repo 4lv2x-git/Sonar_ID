@@ -61,7 +61,11 @@ namespace SonarCrew.Stations
             ApplyGeometry();
 
             // La cámara la enciende la estación mientras su ocupante mira el gancho.
-            if (viewCamera == null) return;
+            if (viewCamera == null)
+            {
+                Debug.LogWarning("GrappleHook: sin cámara de vista asignada; el gancho no tendrá vista.");
+                return;
+            }
 
             int hullLayer = MaskOf("HullProxy");
             if (worldMask == 0)

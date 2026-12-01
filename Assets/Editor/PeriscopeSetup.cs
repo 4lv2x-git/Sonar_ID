@@ -36,9 +36,9 @@ namespace SonarCrew.EditorTools
                 return;
             }
 
-            // El puesto de la sala de mandos cambia (solo ocular): se rehace el interior.
-            SubmarineInteriorBuilder.BuildInterior();
-
+            // El interior es un artefacto manual de A: aquí no se reconstruye. El
+            // puesto de la sala de mandos ya es solo el ocular; el mástil y su
+            // cámara se montan en el casco.
             Scene scene = EditorSceneManager.GetActiveScene();
             if (scene.path != BootstrapPath)
                 scene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Single);

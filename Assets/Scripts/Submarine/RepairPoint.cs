@@ -17,8 +17,8 @@ namespace SonarCrew.Submarine
     {
         [SerializeField] private HullRoom room;
 
-        [Tooltip("Marca visible de la fuga. Se enciende solo mientras la sala está dañada.")]
-        [SerializeField] private Renderer leakVisual;
+        [Tooltip("Chorro de agua de la fuga. Se enciende solo mientras la sala está dañada.")]
+        [SerializeField] private LeakJet leak;
 
         [Tooltip("Segundos que hay que mantener el botón de reparar para cerrar la fuga.")]
         [SerializeField] private float repairSeconds = 5f;
@@ -67,8 +67,8 @@ namespace SonarCrew.Submarine
 
         private void Update()
         {
-            if (leakVisual != null && leakVisual.enabled != NeedsRepair)
-                leakVisual.enabled = NeedsRepair;
+            if (leak != null && leak.IsLeaking != NeedsRepair)
+                leak.SetLeaking(NeedsRepair);
 
             // Si la sala deja de necesitar reparación (reparada entre dos jugadores o
             // daño extremo), el avance se descarta.
@@ -113,14 +113,21 @@ namespace SonarCrew.Submarine
             if (flooding == null) return false;
 
             _progress = 0f;
-            return flooding.TryRepair(Zone);
+            bool repaired = flooding.TryRepair(Zone);
+
+            // El chorro se corta en el mismo instante en que se cierra la fuga: no
+            // se espera al siguiente Update, que dejaría un frame de agua de más.
+            if (repaired && leak != null)
+                leak.SetLeaking(false);
+
+            return repaired;
         }
 
-        /// <summary>Inyecta la sala, la marca y el tiempo de reparación desde la herramienta de Editor.</summary>
-        public void Configure(HullRoom hullRoom, Renderer visual, float seconds)
+        /// <summary>Inyecta la sala, el chorro y el tiempo de reparación desde la herramienta de Editor.</summary>
+        public void Configure(HullRoom hullRoom, LeakJet leakJet, float seconds)
         {
             room = hullRoom;
-            leakVisual = visual;
+            leak = leakJet;
             repairSeconds = Mathf.Max(0.01f, seconds);
         }
     }

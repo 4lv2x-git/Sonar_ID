@@ -119,6 +119,7 @@ namespace SonarCrew.EditorTools
 
                     RunRules();
                     RunMapping();
+                    RunLeakVisualChecks();
                     _phase = 1;
                     _phaseStart = Time.time;
                     return;
@@ -312,6 +313,10 @@ namespace SonarCrew.EditorTools
             Check(_flooding.ModeLocked, "el modo de agua está bloqueado en partida");
             Check(!_flooding.SetModeBeforeStart(!_flooding.WaterNeverFalls),
                 "no se puede cambiar el modo de agua durante la partida");
+
+            RepairPoint mandos = FindRepairPoint(HullZone.Mandos);
+            LeakJet jet = mandos != null ? mandos.GetComponentInChildren<LeakJet>(true) : null;
+            Check(jet != null && jet.IsLeaking, "el chorro sale por la fuga de la sala dañada");
         }
 
         /// <summary>
@@ -348,6 +353,35 @@ namespace SonarCrew.EditorTools
             Check(_integrity.GetDamage(HullZone.Sensores) == DamageLevel.None,
                 "la reparación sostenida deja la sala sin daño");
             Check(!other.NeedsRepair, "la marca de la fuga se apaga al reparar");
+
+            LeakJet repaired = other.GetComponentInChildren<LeakJet>(true);
+            Check(repaired == null || !repaired.IsLeaking, "el chorro de la fuga reparada se corta");
+        }
+
+        /// <summary>
+        /// Fugas del interior: cada sala tiene su punto de reparación con un chorro
+        /// de agua (antes era un bloque naranja) y los chorros arrancan apagados con
+        /// el casco sano.
+        /// </summary>
+        private static void RunLeakVisualChecks()
+        {
+            int points = 0;
+            int leaking = 0;
+            foreach (HullZone zone in new[]
+                     { HullZone.Mandos, HullZone.Sensores, HullZone.Maquinas, HullZone.Informacion, HullZone.Gancho })
+            {
+                RepairPoint point = FindRepairPoint(zone);
+                Check(point != null, "hay punto de fuga en la sala " + zone);
+                if (point == null) continue;
+
+                points++;
+                LeakJet jet = point.GetComponentInChildren<LeakJet>(true);
+                Check(jet != null, "la fuga de " + zone + " es un chorro de agua");
+                if (jet != null && jet.IsLeaking) leaking++;
+            }
+
+            Check(points == 5, "las cinco salas tienen su fuga (" + points + ")");
+            Check(leaking == 0, "los chorros arrancan apagados con el casco sano (" + leaking + ")");
         }
 
         private static RepairPoint FindRepairPoint(HullZone zone)

@@ -67,8 +67,8 @@ namespace SonarCrew.EditorTools
 
             // Colocación lateral conservando la coordenada de diseño del casco:
             // diseño = posición del casco − posición de la raíz del mapa.
-            Vector3 design = submarine.transform.position - mapRoot.position;
             Vector3 target = OceanMapSetup.SpawnPose + LateralOffset;
+            Vector3 design = DesignOf(submarine.transform.position, mapRoot.position, target);
             mapRoot.position = target;
             submarine.transform.position = target + design;
 
@@ -109,6 +109,25 @@ namespace SonarCrew.EditorTools
             Object.DestroyImmediate(placeholder.gameObject);
             Debug.Log("[Mapa] Retirado '" + PlaceholderName + "': el mundo de prueba del hito 1 se " +
                       "solapaba con el mapa real.");
+        }
+
+        /// <summary>
+        /// Coordenada de diseño del casco, es decir, la que tenía antes de apartar
+        /// el mapa. El caso normal es leerla del casco y de la raíz del mapa, pero
+        /// si la escena del mapa se regeneró (vuelve a su pose de aparejo) mientras
+        /// el casco ya estaba desplazado, el diseño se recupera descontando el
+        /// desfase lateral: así reejecutar la herramienta no duplica los 600 m.
+        /// </summary>
+        private static Vector3 DesignOf(Vector3 hull, Vector3 mapRoot, Vector3 target)
+        {
+            Vector3 design = hull - mapRoot;
+            if ((mapRoot - OceanMapSetup.SpawnPose).magnitude > 1f) return design;
+            if (Mathf.Abs(design.x) < LateralOffset.magnitude * 0.5f) return design;
+
+            Vector3 recovered = hull - target;
+            Debug.Log("[Mapa] El mapa vuelve a su pose de aparejo y el casco ya estaba desplazado: " +
+                      "se conserva el diseño " + recovered + " en vez de " + design + ".");
+            return recovered;
         }
 
         private static Transform FindRoot(Scene scene, string name)
