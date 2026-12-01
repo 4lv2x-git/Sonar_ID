@@ -15,7 +15,7 @@ namespace SonarCrew.Submarine
         [Tooltip("Aceleración de ascenso/descenso (m/s²).")]
         [SerializeField] private float verticalAcceleration = 5f;
         [Tooltip("Velocidad máxima de avance (m/s).")]
-        [SerializeField] private float maxThrustSpeed = 6f;
+        [SerializeField] private float maxThrustSpeed = 16f;
         [Tooltip("Velocidad máxima vertical (m/s).")]
         [SerializeField] private float maxVerticalSpeed = 3f;
 

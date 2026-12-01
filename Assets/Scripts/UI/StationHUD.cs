@@ -46,6 +46,7 @@ namespace SonarCrew.UI
         private static readonly Vector2 DesignSize = new Vector2(1920f, 1080f);
 
         private Canvas _canvas;
+        private CanvasScaler _scaler;
         private RectTransform _group;
         private RectTransform _root;
         private Text _promptText;
@@ -65,7 +66,7 @@ namespace SonarCrew.UI
         private float _alarmUntil;
         private float _refreshTimer;
         private Rect _lastRect = new Rect(-1f, -1f, -1f, -1f);
-        private Vector2 _lastCanvasSize = new Vector2(-1f, -1f);
+        private Vector2 _lastScreenSize = new Vector2(-1f, -1f);
 
         // Banner de ocupación (hito 6b).
         private RectTransform _bannerRect;
@@ -142,14 +143,16 @@ namespace SonarCrew.UI
         private void Build()
         {
             _canvas = HudStyle.CreateCanvas("HUD_J" + (SlotIndex + 1), transform, 10 + SlotIndex);
+            _scaler = _canvas.GetComponent<CanvasScaler>();
 
             GameObject groupObject = new GameObject("Grupo", typeof(RectTransform));
             _group = groupObject.GetComponent<RectTransform>();
             _group.SetParent(_canvas.transform, false);
 
             // El HUD se diseña a 1920x1080 y se escala completo para caber en el
-            // rect de la cámara del slot: en pantalla dividida se encoge en vez
-            // de cortarse.
+            // rect de la cámara del slot. La escala se ajusta en el CanvasScaler
+            // (texto rasterizado a su tamaño final: nítido), nunca con un
+            // localScale, que dibuja los glifos a diseño y los reduce (borroso).
             GameObject viewObject = new GameObject("Vista", typeof(RectTransform));
             _root = viewObject.GetComponent<RectTransform>();
             _root.SetParent(_group, false);
@@ -349,12 +352,11 @@ namespace SonarCrew.UI
         private void FollowCameraRect()
         {
             Rect rect = hudCamera != null ? hudCamera.rect : new Rect(0f, 0f, 1f, 1f);
-            RectTransform canvasRect = _canvas != null ? _canvas.transform as RectTransform : null;
-            Vector2 canvasSize = canvasRect != null ? canvasRect.rect.size : DesignSize;
-            if (rect == _lastRect && canvasSize == _lastCanvasSize) return;
+            Vector2 screen = new Vector2(Screen.width, Screen.height);
+            if (rect == _lastRect && screen == _lastScreenSize) return;
 
             _lastRect = rect;
-            _lastCanvasSize = canvasSize;
+            _lastScreenSize = screen;
 
             // El grupo cubre exactamente el viewport de este jugador en unidades
             // de canvas (el canvas overlay es de pantalla completa).
@@ -363,11 +365,20 @@ namespace SonarCrew.UI
             _group.offsetMin = Vector2.zero;
             _group.offsetMax = Vector2.zero;
 
-            // La vista de diseño (1920x1080) se escala completa para caber en ese
-            // viewport: nada del HUD queda fuera, se encoge.
-            Vector2 viewportSize = new Vector2(rect.width * canvasSize.x, rect.height * canvasSize.y);
-            float scale = Mathf.Min(viewportSize.x / DesignSize.x, viewportSize.y / DesignSize.y);
-            _root.localScale = Vector3.one * Mathf.Max(scale, 0.01f);
+            if (_scaler == null) return;
+
+            // La escala se mete en el CanvasScaler: el texto se rasteriza a su
+            // tamaño final en pantalla (nítido) en vez de dibujarse a 1920x1080
+            // y reducirse después con un localScale (borroso).
+            float fitX = Mathf.Max(rect.width, 0.01f) * screen.x / DesignSize.x;
+            float fitY = Mathf.Max(rect.height, 0.01f) * screen.y / DesignSize.y;
+
+            // El match elige el eje limitante (0 = ancho, 1 = alto), de modo que
+            // el grupo mide exactamente el diseño en píxeles del viewport y la
+            // vista queda a escala 1: en el otro eje solo letterboxea.
+            _scaler.matchWidthOrHeight = fitX <= fitY ? 0f : 1f;
+            _scaler.referenceResolution = new Vector2(screen.x / fitX, screen.y / fitY);
+            _root.localScale = Vector3.one;
         }
 
         // ---------------------------------------------------------------- avisos
