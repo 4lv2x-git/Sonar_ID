@@ -71,7 +71,7 @@ namespace SonarCrew.Stations
             }
 
             if (throttleLever != null)
-                throttleLever.localRotation = Quaternion.Euler(-throttle * leverTiltDegrees, 0f, 0f);
+                throttleLever.localRotation = Quaternion.Euler(throttle * leverTiltDegrees, 0f, 0f);
             if (verticalLever != null)
                 verticalLever.localRotation = Quaternion.Euler(-vertical * leverTiltDegrees, 0f, 0f);
         }

@@ -42,6 +42,11 @@ namespace SonarCrew.UI
 
         private const int MaxBlips = 64;
 
+        /// <summary>Tamaño de diseño del HUD: coincide con la resolución de referencia del canvas.</summary>
+        private static readonly Vector2 DesignSize = new Vector2(1920f, 1080f);
+
+        private Canvas _canvas;
+        private RectTransform _group;
         private RectTransform _root;
         private Text _promptText;
         private Image _promptPanel;
@@ -60,6 +65,7 @@ namespace SonarCrew.UI
         private float _alarmUntil;
         private float _refreshTimer;
         private Rect _lastRect = new Rect(-1f, -1f, -1f, -1f);
+        private Vector2 _lastCanvasSize = new Vector2(-1f, -1f);
 
         // Banner de ocupación (hito 6b).
         private RectTransform _bannerRect;
@@ -135,11 +141,23 @@ namespace SonarCrew.UI
 
         private void Build()
         {
-            Canvas canvas = HudStyle.CreateCanvas("HUD_J" + (SlotIndex + 1), transform, 10 + SlotIndex);
+            _canvas = HudStyle.CreateCanvas("HUD_J" + (SlotIndex + 1), transform, 10 + SlotIndex);
 
             GameObject groupObject = new GameObject("Grupo", typeof(RectTransform));
-            _root = groupObject.GetComponent<RectTransform>();
-            _root.SetParent(canvas.transform, false);
+            _group = groupObject.GetComponent<RectTransform>();
+            _group.SetParent(_canvas.transform, false);
+
+            // El HUD se diseña a 1920x1080 y se escala completo para caber en el
+            // rect de la cámara del slot: en pantalla dividida se encoge en vez
+            // de cortarse.
+            GameObject viewObject = new GameObject("Vista", typeof(RectTransform));
+            _root = viewObject.GetComponent<RectTransform>();
+            _root.SetParent(_group, false);
+            _root.anchorMin = new Vector2(0.5f, 0.5f);
+            _root.anchorMax = new Vector2(0.5f, 0.5f);
+            _root.pivot = new Vector2(0.5f, 0.5f);
+            _root.anchoredPosition = Vector2.zero;
+            _root.sizeDelta = DesignSize;
 
             BuildCrosshair();
             BuildStatusPanel();
@@ -331,13 +349,25 @@ namespace SonarCrew.UI
         private void FollowCameraRect()
         {
             Rect rect = hudCamera != null ? hudCamera.rect : new Rect(0f, 0f, 1f, 1f);
-            if (rect == _lastRect) return;
+            RectTransform canvasRect = _canvas != null ? _canvas.transform as RectTransform : null;
+            Vector2 canvasSize = canvasRect != null ? canvasRect.rect.size : DesignSize;
+            if (rect == _lastRect && canvasSize == _lastCanvasSize) return;
 
             _lastRect = rect;
-            _root.anchorMin = rect.min;
-            _root.anchorMax = rect.max;
-            _root.offsetMin = Vector2.zero;
-            _root.offsetMax = Vector2.zero;
+            _lastCanvasSize = canvasSize;
+
+            // El grupo cubre exactamente el viewport de este jugador en unidades
+            // de canvas (el canvas overlay es de pantalla completa).
+            _group.anchorMin = rect.min;
+            _group.anchorMax = rect.max;
+            _group.offsetMin = Vector2.zero;
+            _group.offsetMax = Vector2.zero;
+
+            // La vista de diseño (1920x1080) se escala completa para caber en ese
+            // viewport: nada del HUD queda fuera, se encoge.
+            Vector2 viewportSize = new Vector2(rect.width * canvasSize.x, rect.height * canvasSize.y);
+            float scale = Mathf.Min(viewportSize.x / DesignSize.x, viewportSize.y / DesignSize.y);
+            _root.localScale = Vector3.one * Mathf.Max(scale, 0.01f);
         }
 
         // ---------------------------------------------------------------- avisos
