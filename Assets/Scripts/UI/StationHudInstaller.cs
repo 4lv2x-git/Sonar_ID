@@ -40,6 +40,11 @@ namespace SonarCrew.UI
             // submarino, así que hay un único panel y no uno por jugador.
             if (GetComponent<IntegrityHUD>() == null)
                 gameObject.AddComponent<IntegrityHUD>();
+
+            // El sonido del HUD (hito 6b) es global: un componente para toda
+            // la tripulación, alimentado por los clips de Resources/Audio.
+            if (GetComponent<HudAudio>() == null)
+                gameObject.AddComponent<HudAudio>();
         }
     }
 }

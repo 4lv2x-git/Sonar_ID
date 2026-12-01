@@ -1,13 +1,14 @@
 using UnityEngine;
 using SonarCrew.Core;
 using SonarCrew.Multiplayer;
+using SonarCrew.Submarine;
 
 namespace SonarCrew.Stations
 {
     /// <summary>
-    /// Sensores de coordenadas y cota de la sala de sensores.
-    /// Con daño grave devuelven datos erróneos y aleatorios (README).
-    /// El sistema de navegación real llega con el Hito 3.
+    /// Sensores de coordenadas y cota de la sala de sensores: leen la posición
+    /// real del casco en el mapa (NavigationSystem del hito 3). Con daño grave
+    /// devuelven datos erróneos y aleatorios (README).
     /// </summary>
     public class SensorStation : StationBase
     {
@@ -58,6 +59,22 @@ namespace SonarCrew.Stations
                     Z = Random.Range(-impreciseRange, impreciseRange),
                     Depth = Random.Range(0f, impreciseRange),
                     Imprecise = true
+                };
+                return;
+            }
+
+            // Hito 3 montado: la lectura es la posición real del casco en el
+            // mapa (NavigationSystem lee ISubmarinePose.MapPosition). Sin el
+            // sistema (pruebas aisladas) se cae al punto de referencia local.
+            if (ServiceLocator.TryGet(out NavigationSystem navigation))
+            {
+                Vector2 coordinates = navigation.MapCoordinates;
+                _reading = new SensorReading
+                {
+                    X = coordinates.x,
+                    Z = coordinates.y,
+                    Depth = navigation.Altitude,
+                    Imprecise = false
                 };
                 return;
             }

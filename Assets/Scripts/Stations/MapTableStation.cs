@@ -3,13 +3,15 @@ using System.Text;
 using UnityEngine;
 using SonarCrew.Core;
 using SonarCrew.Multiplayer;
+using SonarCrew.Submarine;
 
 namespace SonarCrew.Stations
 {
     /// <summary>
-    /// Mapa en papel y documentación del submarino (sala de información).
-    /// Con daño grave muestra daños falsos, la información deja de ser fiable y
-    /// suenan alarmas de vez en cuando (README).
+    /// Mapa en papel y documentación del submarino (sala de información): informa
+    /// de la posición real del casco (NavigationSystem del hito 3) y de las salas
+    /// con daño. Con daño grave muestra daños falsos y la posición sale
+    /// desviada, así que la información deja de ser fiable (README).
     /// </summary>
     public class MapTableStation : StationBase
     {
@@ -17,10 +19,13 @@ namespace SonarCrew.Stations
         [Tooltip("Salas que el mapa puede reportar. Si queda vacío se buscan al iniciar.")]
         [SerializeField] private HullRoom[] knownRooms;
         [SerializeField] private float falseAlarmInterval = 7f;
+        [Tooltip("Desvío máximo de la posición mostrada con daño grave.")]
+        [SerializeField] private float impreciseDrift = 35f;
 
         private readonly List<HullRoom> _reportedDamaged = new List<HullRoom>();
         private float _nextFalseAlarmTime;
         private bool _roomsResolved;
+        private Vector2 _positionDrift;
 
         protected override string DefaultStationName => "Mapa y documentación";
 
@@ -34,13 +39,28 @@ namespace SonarCrew.Stations
             {
                 if (!HasPower) return "MAPA SIN ENERGÍA";
                 if (HasSevereDamage)
-                    return "INFORMACIÓN NO FIABLE · " + _reportedDamaged.Count + " daños reportados";
+                    return "INFORMACIÓN NO FIABLE · " + DescribePosition(true) +
+                           " · " + _reportedDamaged.Count + " daños reportados";
 
                 StringBuilder builder = new StringBuilder("Mapa en papel · ");
+                builder.Append(DescribePosition(false));
+                builder.Append(" · ");
                 builder.Append(knownRooms != null ? knownRooms.Length : 0);
                 builder.Append(" salas registradas");
                 return builder.ToString();
             }
+        }
+
+        /// <summary>Posición del casco en el mapa; con daño grave, desviada.</summary>
+        private string DescribePosition(bool imprecise)
+        {
+            if (!ServiceLocator.TryGet(out NavigationSystem navigation))
+                return "sin navegación";
+
+            Vector2 coordinates = navigation.MapCoordinates + (imprecise ? _positionDrift : Vector2.zero);
+            return "X " + coordinates.x.ToString("0") +
+                   "  Z " + coordinates.y.ToString("0") +
+                   "  Cota " + navigation.Altitude.ToString("0");
         }
 
         protected override void OnStationStart()
@@ -73,6 +93,13 @@ namespace SonarCrew.Stations
         {
             _reportedDamaged.Clear();
             ResolveRooms();
+
+            // Cada informe con daño grave desvía la posición: la información
+            // mostrada no es precisa, pero tampoco salta a la vista.
+            _positionDrift = new Vector2(
+                Random.Range(-impreciseDrift, impreciseDrift),
+                Random.Range(-impreciseDrift, impreciseDrift));
+
             if (knownRooms == null) return;
 
             if (!HasSevereDamage) return;

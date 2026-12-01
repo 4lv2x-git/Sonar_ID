@@ -1,13 +1,16 @@
+using System.Collections.Generic;
 using UnityEngine;
+using SonarCrew.Core;
 using SonarCrew.Multiplayer;
+using SonarCrew.Submarine;
 
 namespace SonarCrew.Stations
 {
     /// <summary>
-    /// Sónar de la sala de sensores. En el Hito 2 solo es la estación: emite el
-    /// barrido y guarda el número de contactos. El detector real (SphereCast por
-    /// capas) llega en el Hito 3 y sustituirá el cuerpo de <see cref="Ping"/>.
-    /// Con daño grave el sónar deja de funcionar.
+    /// Sónar de la sala de sensores. El detector real (SonarSystem, hito 3) vive
+    /// en el casco y barre solo: la estación muestra el recuento del último
+    /// barrido real y con daño grave queda averiada (el SonarSystem deja de
+    /// emitir, así que el recuento no se refresca).
     /// </summary>
     public class SonarStation : StationBase
     {
@@ -38,13 +41,30 @@ namespace SonarCrew.Stations
             }
         }
 
+        private void OnEnable()
+        {
+            GameEvents.SonarContactsUpdated += OnContactsUpdated;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.SonarContactsUpdated -= OnContactsUpdated;
+        }
+
+        /// <summary>Recuento del último barrido real del SonarSystem del casco.</summary>
+        private void OnContactsUpdated(IReadOnlyList<SonarContact> contacts)
+        {
+            _contactCount = contacts != null ? contacts.Count : 0;
+            _pinged = true;
+        }
+
         protected override void OnOperate(InputRouter router, int slotIndex)
         {
             if (router.GetAttackPressed(slotIndex))
                 Ping();
         }
 
-        /// <summary>Emite un barrido. Hito 3: rellenar la lista de contactos real.</summary>
+        /// <summary>Emite un barrido manual: refresca el recuento mostrado.</summary>
         public void Ping()
         {
             if (Time.time < _nextPingTime) return;
@@ -57,7 +77,8 @@ namespace SonarCrew.Stations
                 return;
             }
 
-            _contactCount = 0;
+            // El SonarSystem del casco es quien detecta: aquí solo se marca el
+            // refresco; el recuento llega con el próximo SonarContactsUpdated.
             _pinged = true;
         }
     }
