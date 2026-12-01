@@ -1549,6 +1549,8 @@ GameObject:
   - component: {fileID: 524724741}
   - component: {fileID: 524724740}
   - component: {fileID: 524724742}
+  - component: {fileID: 524724744}
+  - component: {fileID: 524724743}
   m_Layer: 9
   m_Name: Submarine
   m_TagString: Untagged
@@ -1754,6 +1756,45 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   logImpacts: 0
+--- !u!114 &524724743
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 524724733}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70636ead149c13148894dac11bd8c72b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonarCrew.Submarine.NavigationSystem
+  debugMapCoordinates: {x: 0, y: 0}
+  debugAltitude: 0
+  debugHeading: 0
+--- !u!114 &524724744
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 524724733}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ab1a217224db484395324385435b4d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonarCrew.Submarine.SonarSystem
+  frame: {fileID: 524724740}
+  config: {fileID: 11400000, guid: d293d59d27a504641871e2aaf45e315b, type: 2}
+  contactMask:
+    serializedVersion: 2
+    m_Bits: 3072
+  hazardMask:
+    serializedVersion: 2
+    m_Bits: 2048
+  debugContactCount: 0
+  debugTimeSincePing: 0
+  debugLastKind: 0
+  debugLastMapPosition: {x: 0, y: 0, z: 0}
 --- !u!1 &555719655
 GameObject:
   m_ObjectHideFlags: 0

@@ -38,6 +38,16 @@ namespace SonarCrew.Submarine
 
         private bool HasPower => !ServiceLocator.TryGet(out IPowerState power) || power.HasPower;
 
+        /// <summary>La sala de sensores con daño grave apaga el sónar (AGENTS.md §5).</summary>
+        private bool RoomDamaged
+        {
+            get
+            {
+                return ServiceLocator.TryGet(out IntegrityState integrity)
+                    && integrity.GetRoom(HullZone.Sensores) is { HasSevereDamage: true };
+            }
+        }
+
         private void FixedUpdate()
         {
             _timer += Time.fixedDeltaTime;
@@ -47,9 +57,9 @@ namespace SonarCrew.Submarine
             if (_timer < interval) return;
 
             _timer = 0f;
-            // Sin energía no hay ping: la sala de sensores depende del suministro
-            // (el daño de la sala lo gatea el DamageSystem de la persona B).
-            if (HasPower) Ping();
+            // Sin energía o con la sala de sensores dañada en grave no hay ping
+            // (el daño de la sala se lee del IntegrityState de la persona B).
+            if (HasPower && !RoomDamaged) Ping();
         }
 
         private void Ping()

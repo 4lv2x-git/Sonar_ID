@@ -47,11 +47,6 @@ namespace SonarCrew.Core
             TreasureRecovered?.Invoke(treasure);
         }
 
-        public static void RaiseSonarContactsUpdated(IReadOnlyList<SonarContact> contacts)
-        {
-            SonarContactsUpdated?.Invoke(contacts);
-        }
-
         public static void RaiseHullImpacted(float impulse, Vector3 point, HullZone zone, DamageLevel level)
         {
             HullImpacted?.Invoke(impulse, point, zone, level);

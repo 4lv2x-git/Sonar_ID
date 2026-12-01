@@ -30,11 +30,14 @@ namespace SonarCrew.EditorTools
                 return;
             }
 
-            SonarConfig config = EnsureSonarConfig();
-
             Scene scene = EditorSceneManager.GetActiveScene();
             if (scene.path != BootstrapPath)
                 scene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Single);
+
+            // El asset se carga después de abrir la escena: cargado antes, la
+            // referencia se pierde al cambiar de escena en modo batch y el
+            // SonarSystem quedaba sin config (config: {fileID: 0}).
+            SonarConfig config = EnsureSonarConfig();
 
             GameObject submarine = GameObject.Find("Submarine");
             if (submarine == null)
