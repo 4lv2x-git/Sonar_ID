@@ -33,8 +33,8 @@ Reglas de convivencia:
 | 2 — Estaciones y salas | B | Hecho (`8e311fd`, en `main` por `4ada732`) | `StationBase`, `PowerSystem`, las cinco salas, las nueve estaciones y HUD por jugador; herramienta de Editor `SubmarineInteriorBuilder` |
 | 3 — Navegación | A | Hecho (`df3202a`, integrado en `Hito-6b` el 2026-12-01) | El PR #3 se fusionó a `feat/hito-1`, no a `main`; `Hito-6b` trae el merge (6f5d610) y monta `SonarSystem`/`NavigationSystem` en el casco con `Hito3Setup` adaptado |
 | 4 — Objetivo | B | Hecho (`9d6c387`, en `main` por `4e65095`) | Gancho con cabestrante y vista, tesoro único, victoria y reinicio. Desde `Hito-5` el cable, la punta y la cámara cuelgan del casco (`GrappleSetup`) y el objetivo es la perla del mapa en `TreasureSpot` (`TreasureSetup`) |
-| 5 — Daños | B | Hecho en rama `Hito-5` (integrada con `main` el 2026-12-01, sin fusionar aún) | `DamageSystem` (impulso y punto → sala y severidad), `IntegrityState`, los cinco efectos por sala, 50/50 de máquinas, `FloodingSystem` con los dos modos y bloqueo del ajuste, chapas con reparación sostenida (5 s), derrota, agua visible, fugas con **chorro de agua** y `IntegrityHUD`; `Hito5Setup` (parchea el interior, no lo regenera) y `Hito5Validation` (73/73) |
-| 6a — Entorno | A | Pendiente | |
+| 5 — Daños | B | Hecho (`049ec98`, integrado en `main`) | `DamageSystem` (impulso y punto → sala y severidad), `IntegrityState`, los cinco efectos por sala, 50/50 de máquinas, `FloodingSystem` con los dos modos y bloqueo del ajuste, chapas con reparación sostenida (5 s), derrota, agua visible, fugas con **chorro de agua** y `IntegrityHUD`; `Hito5Setup` (parchea el interior, no lo regenera) y `Hito5Validation` (73/73) |
+| 6a — Entorno | A | Hecho (`feat/hito-6-a`) | Hazards cableados y validados en `OceanMap`; sondas de juego 3/3 (corriente lateral 1,57 m/s, vertical 1,14 m/s, mina detona); el mapa ya se carga solo al jugar |
 | 6b — Pulido, HUD y audio | B | Hecho en rama `Hito-6b` | `HudStyle` (paneles, contorno, colores por jugador), HUD grande, banner de ocupación con color de jugador, pantalla de sónar con blips, vista de águila en `IntegrityHUD`, audio procedural (`Hito6bAudioSetup` + `HudAudio`), sensores y mapa con posición real. `Hito6bValidation` 35/35; el marcador del mapa de papel queda a la espera del cierre del mapa de A |
 | 7a — PlayMode y playtest | A | Pendiente | |
 | 7b — EditMode de reglas | B | Pendiente | |
@@ -81,6 +81,17 @@ Notas del hito 1 (cerrado el 2026-11-26):
 - Rebase cada `rebaseDistance` (2000 m por defecto) con interpolación apagada durante el salto.
 
 Notas del hito 3: el sónar no pinta HUD; entrega contactos y posición. El mapa de papel y los *blips* son de B (6b).
+
+Notas del hito 6a (cerrado el 2026-12-01, rama `feat/hito-6-a`):
+
+- Las jambas de las puertas de minas (`Hito_Puerta_A/B/C`) ahora son sólidas (World + MeshCollider): definían el paso y el casco las atravesaba. El resto del vestuario pasa a capa World sin collider: no ensucia el sónar (no hay collider que detectar) y la cámara del gancho (máscara `World|Hazard|HullProxy`, hito 4) sí lo dibuja.
+- Bug corregido en `SnapMinToFloor` (r18): usaba la Y del padre inmediato como origen del sistema de diseño y enterraba decenas de metros a los hijos de hijos (las bases de los arcos). Ahora usa la Y de la raíz del mapa.
+- `MapSceneLoader` (en `Bootstrap`, WorldRoot) carga `OceanMap` en aditivo al arrancar si no hay mapa abierto; `OceanMap` está en Build Settings; el reinicio de `GameFlow` ya no deja la partida sin mapa. Menú «SonarCrew/Mapa OceanMap (persona A)/6. Montar partida»: normaliza los colliders del proxy a `HullProxy` (el `Capsule` visual quedó en Default y sus contactos no valían para minas/corrientes), añade el loader y abre la partida.
+- «3. Validar escena» ahora valida el hito 6a: config/máscara/trigger de las corrientes, config/máscara/collider de las minas, capas de todo lo sólido y visible del mapa, terreno en World con collider, sin raíces fuera de MapRoot y sin props hundidos bajo la malla (por huella). La validación de juego añade sondas: corrientes lateral y vertical empujan al casco (1,57 y 1,14 m/s) y una mina detona al contacto y queda desactivada.
+- Revisión visual con subagentes de visión sobre las 20 capturas: arcos apoyados, columna del eslalom plantada, sin props bajo la malla; guijarros RPG y corales retocados (leían como placeholders blancos y cajas grises); encuadres 02/03/10/13 rehechos. Pendiente para 6b (B): las corrientes no se perciben (las motas de sedimento son deliberadamente sutiles); el daño/alarma de las minas llega con el hito 5.
+- El cofre del hito 4 (`TreasureCollectible`) no está en ninguna escena ahora mismo y `Hito4Setup` lo cuelga 6 m bajo el casco en el punto de aparejo, no en el `TreasureSpot` del mapa: B debe recolocarlo para que la partida del OceanMap sea completable.
+
+Riesgo descubierto en el 6a para el hito 3 (ver `§8`): al viajar, `WorldRoot` sigue la pose inversa del proxy, así que el casco recorre el diseño al doble de ritmo que `MapPosition` acumula (vista del interior y colisionas coinciden entre sí; `MapPosition` queda a la mitad de la coordenada de diseño real del proxy). El sónar y el marcador del mapa de papel tienen que decidir la coordenada canónica (convertir con `MapRoot.worldToLocal` o ajustar la acumulación del frame); verificarlo en el playtest del 7a.
 
 Notas del hito 6a: las corrientes aplican fuerza al proxy; las minas aplican impulso al proxy. Ninguna malla del mapa puede quedar fuera del `WorldRoot`.
 

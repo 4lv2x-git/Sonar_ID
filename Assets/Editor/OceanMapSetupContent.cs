@@ -170,7 +170,10 @@ namespace SonarCrew.EditorTools
 
             for (int i = 0; i < ColumnXZ.Length; i++)
             {
-                float groundY = HeightAt(ColumnXZ[i].x, ColumnXZ[i].y);
+                // 6a: suelo MÍNIMO bajo la huella de la base (radio ~12 m); la
+                // cota del centro en pendiente dejaba el primer tramo flotando
+                // con aire visible (view_03, revisión visual del hito 6a).
+                float groundY = MinFloorAt(ColumnXZ[i].x, ColumnXZ[i].y, 12f);
 
                 GameObject column = new GameObject("Columna_" + (i + 1).ToString("00"));
                 column.transform.SetParent(mapRoot, false);
@@ -450,6 +453,36 @@ namespace SonarCrew.EditorTools
         }
 
         /// <summary>
+        /// Roca de jamba de las puertas de minas (hito 6a): igual que la visual,
+        /// pero SÓLIDA — capa World y MeshCollider. Las jambas definen el paso
+        /// de cada puerta: si el casco las atraviesa, la puerta deja de filtrar.
+        /// </summary>
+        private static void PlaceGateRock(Transform mapRoot, string name, Vector3 localPosition,
+            float targetSize, float yaw, int variantIndex, int worldLayer)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                PolyRockPaths[Mathf.Clamp(variantIndex, 0, PolyRockPaths.Length - 1)]);
+            if (prefab == null) return;
+
+            Vector3 native = MeasureNativeSize(prefab);
+            GameObject rock = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            rock.name = name;
+            rock.transform.SetParent(mapRoot, false);
+            float floorY = MinFloorAt(localPosition.x, localPosition.z, targetSize * 0.45f);
+            rock.transform.localPosition = new Vector3(localPosition.x, floorY, localPosition.z);
+            rock.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            rock.transform.localScale = new Vector3(
+                targetSize / Mathf.Max(0.01f, native.x),
+                targetSize / Mathf.Max(0.01f, native.y),
+                targetSize / Mathf.Max(0.01f, native.z));
+            SnapMinToFloor(rock, floorY, targetSize * 0.28f);
+            Tint(rock, EnsureMatteRockMaterial());
+            SetLayerRecursive(rock, worldLayer);
+            AddMeshColliders(rock);
+            FixNonUrpMaterials(rock);
+        }
+
+        /// <summary>
         /// Suelo más bajo bajo la huella del objeto (centro y cuatro extremos):
         /// en pendiente, la cota del centro deja los bordes en el aire; con el
         /// mínimo garantizado, alguna parte de la roca siempre toca terreno.
@@ -475,12 +508,15 @@ namespace SonarCrew.EditorTools
         {
             Renderer renderer = go.GetComponentInChildren<Renderer>();
             if (renderer == null) return;
-            // r18: HeightAt devuelve Y de MAPA pero bounds es mundial. Si el
-            // MapRoot lleva offset propio (el usuario lo movió y el dressing
-            // entero quedó hundido), el objetivo se convierte con la Y real
-            // del padre antes de comparar con el bounds.
-            float parentY = go.transform.parent != null ? go.transform.parent.position.y : 0f;
-            float delta = (floorY + parentY - sink) - renderer.bounds.min.y;
+            // r18: HeightAt devuelve Y de MAPA pero bounds es mundial: el
+            // objetivo se convierte con la Y real de la RAÍZ del mapa (el
+            // MapRoot), donde vive el origen del sistema de diseño.
+            // 6a: usar la Y del padre INMEDIATO duplicaba la Y de diseño en
+            // hijos de hijos (las bases de los arcos, colgadas del GO del arco
+            // que ya lleva su groundY) y las enterraba decenas de metros.
+            Transform designRoot = go.transform;
+            while (designRoot.parent != null) designRoot = designRoot.parent;
+            float delta = (floorY + designRoot.position.y - sink) - renderer.bounds.min.y;
             Vector3 p = go.transform.position;
             go.transform.position = new Vector3(p.x, p.y + delta, p.z);
         }
@@ -557,7 +593,10 @@ namespace SonarCrew.EditorTools
 
             bool vertical = Mathf.Abs(force.y) > 0.1f;
             System.Random rng = new System.Random(Seed + 61 + index);
-            int count = vertical ? 22 : 26;
+            // 6a (revisión visual): a 22/26 motas la corriente era imperceptible
+            // para el jugador; se sube la densidad sin tocar el tamaño para no
+            // recaer en las "canicas" de r7.
+            int count = vertical ? 30 : 34;
 
             for (int i = 0; i < count; i++)
             {
@@ -579,8 +618,11 @@ namespace SonarCrew.EditorTools
 
         // ---------------------------------------------------------- minas
 
-        /// <summary>Minas en puertas con cadenas de fondeo hasta el suelo.</summary>
-        private static void BuildMines(Transform mapRoot)
+        /// <summary>
+        /// Minas en puertas con cadenas de fondeo hasta el suelo. El worldLayer
+        /// llega de Generate() para las jambas sólidas (hito 6a).
+        /// </summary>
+        private static void BuildMines(Transform mapRoot, int worldLayer)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MinePrefabPath);
             if (prefab == null)
@@ -674,6 +716,8 @@ namespace SonarCrew.EditorTools
             // Flancos de las puertas (r6): rocas de 9-11 m JUSTO FUERA del
             // extremo de cada línea de minas, como la jamba de la puerta. En r5
             // quedaron entre las minas de la línea y nadie veía el hueco.
+            // 6a: SÓLIDAS — son la jamba que define el paso; al ser visibles
+            // pero atravesables, el jugador esquivaba la puerta por la roca.
             Vector2[] gateFlanks =
             {
                 new Vector2(68f, 740f),     // puerta A: línea −78…60, hueco x > 60
@@ -684,9 +728,9 @@ namespace SonarCrew.EditorTools
             for (int g = 0; g < gateFlanks.Length; g++)
             {
                 float groundY = MinFloorAt(gateFlanks[g].x, gateFlanks[g].y, 6f);
-                PlaceVisualPolyRock(mapRoot, "Hito_Puerta_" + (char)('A' + g),
+                PlaceGateRock(mapRoot, "Hito_Puerta_" + (char)('A' + g),
                     new Vector3(gateFlanks[g].x, groundY, gateFlanks[g].y),
-                    gateSizes[g], (float)(g * 41.0), (g * 5 + 3) % PolyRockPaths.Length);
+                    gateSizes[g], (float)(g * 41.0), (g * 5 + 3) % PolyRockPaths.Length, worldLayer);
             }
         }
 
