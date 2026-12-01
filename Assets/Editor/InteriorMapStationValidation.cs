@@ -767,14 +767,23 @@ namespace SonarCrew.EditorTools
                      ", se esperaba " + expected.ToString("0.00") + ".");
         }
 
+        /// <summary>
+        /// La cámara del periscopio cuelga del casco (`PeriscopeRig`, hito 5): el
+        /// puesto de la sala de mandos solo tiene el ocular, así que aquí se busca
+        /// la del mástil, que es la que se cede al ocupante.
+        /// </summary>
         private static Camera FindPeriscopeCamera()
         {
-            StationBase periscope = StationByName("Periscopio");
-            if (periscope == null) return null;
-            Camera camera = periscope.GetComponentInChildren<Camera>(true);
-            if (camera == null)
-                Fail("el periscopio no tiene cámara.");
-            return camera;
+            if (ServiceLocator.TryGet(out PeriscopeRig rig) && rig != null && rig.ViewCamera != null)
+                return rig.ViewCamera;
+
+            PeriscopeRig[] rigs = Object.FindObjectsByType<PeriscopeRig>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (rigs.Length > 0 && rigs[0].ViewCamera != null)
+                return rigs[0].ViewCamera;
+
+            Fail("el casco no tiene cámara de periscopio (PeriscopeRig).");
+            return null;
         }
 
         private static void AssertPeriscopeCamera(bool enabled)

@@ -29,6 +29,9 @@ namespace SonarCrew.Submarine
             _body.angularDamping = 0f;
             _body.interpolation = RigidbodyInterpolation.None;
             _body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            // El casco no cabecea ni escora: ni las colisiones ni las explosiones lo
+            // vuelcan. La guiñada (Y) sigue libre porque es el timón.
+            _body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 
             if (zoneMarkers == null || zoneMarkers.Length == 0)
                 zoneMarkers = GetComponentsInChildren<HullZoneMarker>(true);

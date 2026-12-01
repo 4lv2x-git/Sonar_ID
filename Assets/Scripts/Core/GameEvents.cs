@@ -29,6 +29,14 @@ namespace SonarCrew.Core
         /// <summary>Objetivo cumplido: el gancho ha recuperado el tesoro (hito 4).</summary>
         public static event Action<TreasureCollectible> TreasureRecovered;
 
+        /// <summary>Se pierde la partida: daño extremo o inundación completa (hito 5).</summary>
+        public static event Action<DefeatReason> DefeatRaised;
+
+        public static void RaiseDefeat(DefeatReason reason)
+        {
+            DefeatRaised?.Invoke(reason);
+        }
+
         public static void RaiseTreasureRecovered(TreasureCollectible treasure)
         {
             TreasureRecovered?.Invoke(treasure);

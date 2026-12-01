@@ -112,9 +112,11 @@ namespace SonarCrew.EditorTools
         private const string PixPearlPath = PixRoot + "/PearlSeashell_Rigged_Unity.prefab";
 
         // ------------------------------------------------------ diseño aprobado
-        // Pose de aparejo del proxy en Bootstrap (SubmarineFrame arranca MapPosition
-        // aquí): MapRoot local debe coincidir para que diseño == MapPosition.
-        private static readonly Vector3 SpawnPose = new Vector3(-0.95f, 2.8529f, 3.0333f);
+        // Origen de coordenadas de diseño del mapa (posición de MapRoot al generarlo).
+        // El mapa es estático: su colocación definitiva en partida la fija
+        // MapPlaySetup, que lo aparta en un lateral sumando un desfase y mueve el
+        // casco con él para conservar las coordenadas de diseño.
+        public static readonly Vector3 SpawnPose = new Vector3(-0.95f, 2.8529f, 3.0333f);
 
         // Confines jugables que el motor debe aplicar en Bootstrap (menú 2).
         private static readonly Bounds PlayBounds =
@@ -125,7 +127,7 @@ namespace SonarCrew.EditorTools
         // a 1201,5, más adentro de la gruta, bajo las losas); se traslada al
         // generador para que regenerar no lo revierta.
         internal const float TreasureZ = 1201.5f;
-        private static readonly Vector3 TreasureSpot = new Vector3(0f, -174.5f, TreasureZ);
+        public static readonly Vector3 TreasureSpot = new Vector3(0f, -174.5f, TreasureZ);
 
         private const int Seed = 61127;
 

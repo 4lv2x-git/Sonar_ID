@@ -597,6 +597,17 @@ namespace SonarCrew.EditorTools
             pearl.transform.localPosition = new Vector3(0f, -173.9f, TreasureZ);
             pearl.transform.localScale = Vector3.one * 3.5f;
 
+            // Objetivo del juego (hito 4): la perla del mapa es el ÚNICO tesoro de
+            // la partida, el que captura el gancho del casco. Sin collider: el
+            // obstáculo contra el que choca el submarino es el pedestal, no el
+            // premio. En capa World para que salga en el sónar y en la cámara del
+            // gancho como el resto del contenido del mapa.
+            SetLayerRecursive(pearl, worldLayer);
+            TreasureCollectible collectible = pearl.AddComponent<TreasureCollectible>();
+            SerializedObject serializedPearl = new SerializedObject(collectible);
+            serializedPearl.FindProperty("displayName").stringValue = "Perla del tesoro";
+            serializedPearl.ApplyModifiedPropertiesWithoutUndo();
+
             // Conchas alrededor de la plaza (r6: a escala real — a 2-3 m leían
             // como caracolas gigantes; antes 1,6-2,8 m).
             System.Random rng = new System.Random(Seed + 53);
@@ -1043,6 +1054,20 @@ namespace SonarCrew.EditorTools
             // Hito 6a: cableado de corrientes/minas, capas de todo lo sólido y
             // visible, terreno, raíces de escena y props hundidos.
             ValidateHazards6a(mapRoot, problems);
+
+            GameObject pearl = GameObject.Find("Perla_Tesoro");
+            if (pearl == null) problems.Add("No hay Perla_Tesoro: sin ella no se puede ganar la partida.");
+            else
+            {
+                if (pearl.transform.parent != mapRoot)
+                    problems.Add("La perla no cuelga de MapRoot.");
+                if (pearl.GetComponent<TreasureCollectible>() == null)
+                    problems.Add("La perla no tiene TreasureCollectible: el gancho no puede recuperarla.");
+                if (pearl.GetComponent<Collider>() != null)
+                    problems.Add("La perla tiene collider: el casco no debe chocar con el objetivo.");
+                if (pearl.gameObject.layer != LayerMask.NameToLayer("World"))
+                    problems.Add("La perla no está en capa World.");
+            }
 
             return problems;
         }

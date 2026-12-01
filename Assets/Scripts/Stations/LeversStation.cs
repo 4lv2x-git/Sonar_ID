@@ -42,9 +42,15 @@ namespace SonarCrew.Stations
         public override string OperateHint =>
             "Stick derecho ▲▼ avance · ◄► cota · [Y] soltar o aléjate";
 
-        protected override void OnOccupied(CrewController crew) => Apply(0f, 0f);
+        protected override void OnOccupied(CrewController crew)
+        {
+            Apply(0f, 0f);
+        }
 
-        protected override void OnReleased(CrewController crew) => Apply(0f, 0f);
+        protected override void OnReleased(CrewController crew)
+        {
+            Apply(0f, 0f);
+        }
 
         protected override void OnOperate(InputRouter router, int slotIndex)
         {
