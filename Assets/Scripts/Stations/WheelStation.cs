@@ -22,7 +22,6 @@ namespace SonarCrew.Stations
         [SerializeField] private float needleDegrees = 60f;
 
         private ISubmarineControls _controls;
-        private BowViewRig _bowView;
         private float _steer;
         private bool _locked;
 
@@ -35,17 +34,6 @@ namespace SonarCrew.Stations
                 if (_controls == null && ServiceLocator.TryGet(out ISubmarineControls found))
                     _controls = found;
                 return _controls;
-            }
-        }
-
-        /// <summary>Vista de proa del casco: se cede a quien lleva el timón.</summary>
-        private BowViewRig BowView
-        {
-            get
-            {
-                if (_bowView == null && ServiceLocator.TryGet(out BowViewRig found))
-                    _bowView = found;
-                return _bowView;
             }
         }
 
@@ -63,19 +51,11 @@ namespace SonarCrew.Stations
         protected override void OnOccupied(CrewController crew)
         {
             ApplySteer(0f);
-
-            BowViewRig view = BowView;
-            if (view != null)
-                view.CedeTo(crew);
         }
 
         protected override void OnReleased(CrewController crew)
         {
             ApplySteer(0f);
-
-            BowViewRig view = BowView;
-            if (view != null)
-                view.Release();
         }
 
         protected override void OnOperate(InputRouter router, int slotIndex)
