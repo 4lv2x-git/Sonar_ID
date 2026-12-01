@@ -194,7 +194,13 @@ namespace SonarCrew.Multiplayer
                 IStation station = hit.GetComponentInParent<IStation>();
                 if (station == null) continue;
 
-                float sqr = (station.StationTransform.position - eye).sqrMagnitude;
+                // Distancia a la pieza más cercana de la estación, no a su
+                // raíz: en el mapa interior las estaciones grandes (motor,
+                // mesa del mapa) tienen la raíz a más de 2,2 m del único sitio
+                // donde el tripulante cabe de pie junto a ellas, y con la raíz
+                // como referencia quedaban fuera de alcance.
+                Vector3 closest = hit.bounds.ClosestPoint(eye);
+                float sqr = (closest - eye).sqrMagnitude;
                 if (sqr < bestSqr)
                 {
                     bestSqr = sqr;

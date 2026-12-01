@@ -15,7 +15,11 @@ namespace SonarCrew.Stations
     {
         [Header("Timón")]
         [SerializeField] private Transform wheelVisual;
+        [Tooltip("Aguja del indicador de caña de la consola (opcional).")]
+        [SerializeField] private Transform needleVisual;
         [SerializeField] private float wheelDegrees = 220f;
+        [Tooltip("Barrido de la aguja de caña con el timón a tope.")]
+        [SerializeField] private float needleDegrees = 60f;
 
         private ISubmarineControls _controls;
         private float _steer;
@@ -80,6 +84,8 @@ namespace SonarCrew.Stations
                 controls.SetSteer(steer);
             if (wheelVisual != null)
                 wheelVisual.localRotation = Quaternion.Euler(0f, 0f, -steer * wheelDegrees);
+            if (needleVisual != null)
+                needleVisual.localRotation = Quaternion.Euler(0f, 0f, -steer * needleDegrees);
         }
     }
 }

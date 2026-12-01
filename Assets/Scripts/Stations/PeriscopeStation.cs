@@ -38,7 +38,16 @@ namespace SonarCrew.Stations
         protected override void OnOccupied(CrewController crew)
         {
             Camera crewCamera = crew != null ? crew.CrewCamera : null;
-            if (crewCamera == null || periscopeCamera == null) return;
+            if (crewCamera == null)
+            {
+                Debug.LogWarning("PeriscopeStation: el tripulante no tiene cámara; no se cede la vista.");
+                return;
+            }
+            if (periscopeCamera == null)
+            {
+                Debug.LogWarning("PeriscopeStation: sin cámara de periscopio asignada; la vista no se cede.");
+                return;
+            }
 
             _crewCamera = crewCamera;
             periscopeCamera.rect = _crewCamera.rect;
