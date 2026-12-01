@@ -1,7 +1,7 @@
 # trabajo.md — Reparto de trabajo por hitos
 
 Documento operativo para dos personas (o dos agentes) trabajando en paralelo sobre Sonar Submarine Crew.
-Última actualización: 2026-11-28.
+Última actualización: 2026-12-01.
 
 - `README.md` es la especificación de producto.
 - `AGENTS.md` contiene las decisiones técnicas, la arquitectura y los hitos oficiales (0–7).
@@ -146,6 +146,8 @@ Un hito de B no se cierra si depende de un contrato de A que aún no existe; se 
 
 Escenas: como Unity no fusiona escenas, se trabaja en escenas aditivas (`SubmarineInterior` para B) y con prefabs. Si hay que tocar la escena del otro, se hace cuando esa persona no la tenga abierta y se avisa antes.
 
+- **`SubmarineInterior.unity` es ya un artefacto manual**: la vestimenta canónica convive con ajustes del dueño hechos a mano encima (luces de alarma recolocadas, parches de chapa en paredes). `InteriorMapCapture.RunBatch` NO regenera la escena; la única vía de regeneración es el menú «SonarCrew/Mapa interior (persona A)/3b. Regenerar y capturar (pisa la escena)», que pide confirmación y destruye esos ajustes. No lanzarlo salvo petición expresa del dueño.
+
 ## 7. Definición de "hecho" por hito
 
 Copiada de `AGENTS.md` §6 para tenerla a mano:
@@ -169,3 +171,4 @@ Copiada de `AGENTS.md` §6 para tenerla a mano:
 - **Física y pose**: mover el `WorldRoot` con interpolación activa produce jitter; el rebase va en `FixedUpdate` y sin interpolación durante el salto.
 - **UI antes de tiempo**: el HUD del hito 6b no debe adelantarse al evento `SonarContact` del hito 3; mientras no exista, B usa datos falsos solo en tests.
 - **Mandos fantasma**: algunos drivers reconectan el mando cada pocos frames y `Gamepad.all` cambia de tamaño. `GameFlow` exige que el número de mandos se mantenga `playerSettleTime` (1,5 s) antes de partir o juntar la pantalla. `InputRouter` **no crea `InputAction` por slot**: lee los controles del `Gamepad` asignado, porque las acciones creadas en cada reconexión se acumulaban en el estado global del Input System y lanzaban `Control count per binding cannot exceed byte.MaxValue` (que además dejaba los mandos sin actualizar). Si vuelve a aparecer un jugador de más, el log `[SonarCrew] Jugadores en partida` da nombre e id de cada mando.
+- **Ojo por encima de los dinteles (defecto del paso 1 del mapa interior, corregido 2026-12-01)**: el pivote de cámara a +1,6 sobre un `CharacterController` con center (0,0,0) y altura 1,8 dejaba el ojo a ~2,54 con el walker en reposo a ~0,94: por encima de los dinteles (~2,3), el jugador veía por encima del mamparo al cruzar puertas. Corregido a +0,65 en las 4 cámaras de `Bootstrap` (ojo ~1,59, la altura a la que se validó visualmente el interior). Ninguna estación depende del pivote: el sondeo de `CrewController` usa walker+0,9. Las `play_vista_*` no se ven afectadas: las genera la validación con cámaras temporales propias a 1,6 m fijos.
