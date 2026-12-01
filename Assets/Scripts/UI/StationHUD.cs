@@ -14,9 +14,10 @@ namespace SonarCrew.UI
     /// <see cref="HudStyle"/>. Hito 6b: banner grande al ocupar una estación con
     /// el color del jugador (queda visible mientras se opera, con animación de
     /// entrada y aviso breve al soltar) y pantalla de sónar con los blips del
-    /// evento de contactos de A. Se construye en tiempo de ejecución para no
-    /// depender de prefabs; el grupo se ancla al rect de la cámara del slot para
-    /// respetar la pantalla dividida.
+    /// evento de contactos de A, visible solo mientras se ocupa la estación de
+    /// sónar. Se construye en tiempo de ejecución para no depender de prefabs;
+    /// el grupo se ancla al rect de la cámara del slot para respetar la pantalla
+    /// dividida.
     /// </summary>
     public class StationHUD : MonoBehaviour
     {
@@ -72,11 +73,12 @@ namespace SonarCrew.UI
         private Text _releaseText;
         private float _releaseUntil;
 
-        // Pantalla de sónar (hito 6b).
-        private RectTransform _scope;
+        // Pantalla de sónar (hito 6b): solo se abre al ocupar la estación.
+        private Image _scope;
         private Image _scopeStatusPanel;
         private Text _scopeStatusText;
         private Text _scopeLabel;
+        private bool _scopeVisible;
         private readonly Image[] _blips = new Image[MaxBlips];
         private SonarContact[] _contacts;
         private float _lastContactsTime = -999f;
@@ -117,6 +119,7 @@ namespace SonarCrew.UI
             UpdateAlarmPulse();
             UpdateBanner(Time.unscaledDeltaTime);
             UpdateReleaseFlash();
+            UpdateScopeVisibility();
 
             _refreshTimer -= Time.unscaledDeltaTime;
             if (_refreshTimer > 0f) return;
@@ -250,8 +253,11 @@ namespace SonarCrew.UI
 
         private void BuildPromptPanel()
         {
+            // Encima de la fila inferior compartida (barra de agua y chapas del
+            // IntegrityHUD): en pantalla partida coincide con la parte baja de
+            // los viewport y no debe taparlos.
             _promptPanel = HudStyle.CreatePanel(_root, "Aviso", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(900f, 64f),
+                new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(900f, 64f),
                 HudStyle.PanelDark, new Color(0.2f, 0.55f, 0.75f, 0.9f), 4f);
             _promptAccent = _promptPanel.transform.Find("AcentoArriba")?.GetComponent<Image>();
 
@@ -268,39 +274,41 @@ namespace SonarCrew.UI
         {
             // Pantalla del sónar (hito 6b): círculo con los blips del último
             // barrido de A, terreno en cian y hazards en rojo, proa arriba.
-            Image scopePanel = HudStyle.CreateCircle(_root, "Sonar", new Vector2(1f, 0f),
+            // Solo se ve mientras este tripulante ocupa la estación de sónar:
+            // es el monitor de esa sala, no un instrumento de a bordo.
+            _scope = HudStyle.CreateCircle(_root, "Sonar", new Vector2(1f, 0f),
                 new Vector2(-186f, 186f), new Vector2(296f, 296f), new Color(0.02f, 0.08f, 0.12f, 0.82f));
-            _scope = scopePanel.rectTransform;
+            RectTransform scopeRect = _scope.rectTransform;
 
             // Anillo exterior y cruz de proa: dos círculos y dos líneas finas.
-            HudStyle.CreateCircle(_scope, "Anillo", new Vector2(0.5f, 0.5f), Vector2.zero,
+            HudStyle.CreateCircle(scopeRect, "Anillo", new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(296f, 296f), new Color(0.3f, 0.85f, 1f, 0.35f)).transform.SetAsFirstSibling();
-            HudStyle.CreateCircle(_scope, "Centro", new Vector2(0.5f, 0.5f), Vector2.zero,
+            HudStyle.CreateCircle(scopeRect, "Centro", new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(148f, 148f), new Color(0.02f, 0.08f, 0.12f, 0.95f));
-            Image forwardLine = HudStyle.CreateSolid(_scope, "LineaProa",
+            Image forwardLine = HudStyle.CreateSolid(scopeRect, "LineaProa",
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Color(0.3f, 0.85f, 1f, 0.25f));
             forwardLine.rectTransform.offsetMin = new Vector2(-1f, 0f);
             forwardLine.rectTransform.offsetMax = new Vector2(1f, -16f);
-            Image centerLine = HudStyle.CreateSolid(_scope, "LineaCentro",
+            Image centerLine = HudStyle.CreateSolid(scopeRect, "LineaCentro",
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(0.3f, 0.85f, 1f, 0.25f));
             centerLine.rectTransform.offsetMin = new Vector2(-1f, -14f);
             centerLine.rectTransform.offsetMax = new Vector2(1f, 14f);
 
             // El casco en el centro: la posición real del submarino.
-            HudStyle.CreateCircle(_scope, "Casco", new Vector2(0.5f, 0.5f), Vector2.zero,
+            HudStyle.CreateCircle(scopeRect, "Casco", new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(22f, 22f), Color.white);
 
             for (int i = 0; i < MaxBlips; i++)
             {
-                Image blip = HudStyle.CreateCircle(_scope, "Blip" + i, new Vector2(0.5f, 0.5f),
+                Image blip = HudStyle.CreateCircle(scopeRect, "Blip" + i, new Vector2(0.5f, 0.5f),
                     Vector2.zero, new Vector2(16f, 16f), Color.cyan);
                 blip.gameObject.SetActive(false);
                 _blips[i] = blip;
             }
 
-            _scopeStatusPanel = HudStyle.CreatePanel(_scope, "Estado", Vector2.zero, Vector2.one,
+            _scopeStatusPanel = HudStyle.CreatePanel(scopeRect, "Estado", Vector2.zero, Vector2.one,
                 new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f), Color.clear, 0f);
-            _scopeStatusText = HudStyle.CreateText(_scope, "TextoEstado", baseFontSize,
+            _scopeStatusText = HudStyle.CreateText(scopeRect, "TextoEstado", baseFontSize,
                 HudStyle.TextSoft, TextAnchor.MiddleCenter, FontStyle.Bold);
             HudStyle.Anchor(_scopeStatusText.rectTransform, Vector2.zero, Vector2.one,
                 new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -311,6 +319,11 @@ namespace SonarCrew.UI
             HudStyle.Anchor(_scopeLabel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(0.5f, 1f), new Vector2(-186f, 326f), new Vector2(340f, 34f));
             _scopeLabel.text = "SÓNAR";
+
+            // Cerrado por defecto: se abre al ocupar la estación de sónar.
+            _scopeVisible = false;
+            _scope.gameObject.SetActive(false);
+            _scopeLabel.gameObject.SetActive(false);
         }
 
         // ------------------------------------------------------------ seguimiento
@@ -559,6 +572,23 @@ namespace SonarCrew.UI
 
         // -------------------------------------------------- pantalla del sónar
 
+        /// <summary>
+        /// La pantalla del sónar solo se ve mientras este tripulante ocupa la
+        /// estación de sónar de la sala de sensores.
+        /// </summary>
+        private void UpdateScopeVisibility()
+        {
+            bool show = crew != null && crew.OccupiedStation is SonarStation;
+            if (show == _scopeVisible) return;
+
+            _scopeVisible = show;
+            SetActive(_scope, show);
+            SetActive(_scopeLabel, show);
+
+            // Al abrir, estado correcto al instante (avería, energía, señal).
+            if (show) UpdateScopeStatus();
+        }
+
         private void OnSonarContactsUpdated(System.Collections.Generic.IReadOnlyList<SonarContact> contacts)
         {
             _contacts = contacts != null ? System.Linq.Enumerable.ToArray(contacts) : null;
@@ -568,7 +598,8 @@ namespace SonarCrew.UI
 
         private void UpdateScopeStatus()
         {
-            if (crew == null || _scope == null) return;
+            if (!_scopeVisible) return;
+            if (crew == null) return;
 
             bool damaged = ServiceLocator.TryGet(out IntegrityState integrity)
                 && integrity.GetRoom(HullZone.Sensores) is { HasSevereDamage: true };

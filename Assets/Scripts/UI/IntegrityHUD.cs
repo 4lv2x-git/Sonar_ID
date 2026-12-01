@@ -2,17 +2,21 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using SonarCrew.Core;
+using SonarCrew.Multiplayer;
+using SonarCrew.Stations;
 using SonarCrew.Submarine;
 
 namespace SonarCrew.UI
 {
     /// <summary>
-    /// Panel de integridad compartido (hito 5, vestido en el 6b): nivel de agua,
-    /// chapas disponibles y el estado de las cinco salas del casco con la vista
-    /// de águila esquemática de AGENTS.md §5: cada sala es una caseta coloreada
-    /// por su daño, con gota azul si tiene fuga y apagada si no le llega
-    /// energía. Cada impacto del casco deja además un aviso con la sala y la
-    /// severidad. Tipografía grande con paneles y contorno (HudStyle, hito 6b).
+    /// Panel de integridad compartido (hito 5, vestido en el 6b): la vista de
+    /// águila esquemática de AGENTS.md §5 (cada sala es una caseta coloreada por
+    /// su daño, con gota azul si tiene fuga y apagada si no le llega energía)
+    /// se consulta en la mesa de la sala de información: solo se muestra
+    /// mientras alguien ocupa esa estación. La barra de agua y el contador de
+    /// chapas son globales y van en la fila inferior, con el aviso de las
+    /// estaciones del HUD por jugador por encima. Cada impacto del casco se
+    /// avisa en el HUD de cada jugador. Tipografía grande (HudStyle, hito 6b).
     /// Se construye en tiempo de ejecución, como el resto del HUD.
     /// </summary>
     public class IntegrityHUD : MonoBehaviour
@@ -35,14 +39,46 @@ namespace SonarCrew.UI
         private Image _waterBarImage;
         private float _refreshTimer;
 
-        // Vista de águila (hito 6b).
+        // Vista de águila (hito 6b): se abre al ocupar la mesa de información.
         private readonly Image[] _roomBoxes = new Image[5];
         private readonly Image[] _roomAccents = new Image[5];
         private readonly Image[] _leakDots = new Image[5];
+        private GameObject _eaglePanel;
 
         private void Awake()
         {
             Build();
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.StationOccupied += OnStationOccupied;
+            GameEvents.StationReleased += OnStationReleased;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.StationOccupied -= OnStationOccupied;
+            GameEvents.StationReleased -= OnStationReleased;
+        }
+
+        /// <summary>La vista de águila se consulta en la estación de la sala de información.</summary>
+        private void OnStationOccupied(IStation station, CrewController crew)
+        {
+            if (station is MapTableStation)
+                SetEagleVisible(true);
+        }
+
+        private void OnStationReleased(IStation station, CrewController crew)
+        {
+            if (station is MapTableStation)
+                SetEagleVisible(false);
+        }
+
+        private void SetEagleVisible(bool visible)
+        {
+            if (_eaglePanel != null && _eaglePanel.activeSelf != visible)
+                _eaglePanel.SetActive(visible);
         }
 
         private void Update()
@@ -178,6 +214,8 @@ namespace SonarCrew.UI
             Image panel = HudStyle.CreatePanel(root, "VistaAguila", new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(700f, 392f),
                 HudStyle.PanelDark, HudStyle.Water, 4f);
+            _eaglePanel = panel.gameObject;
+            _eaglePanel.SetActive(false);
 
             Text title = HudStyle.CreateText(panel.transform, "Titulo", 24, HudStyle.TextSoft,
                 TextAnchor.UpperLeft, FontStyle.Bold);
@@ -257,8 +295,12 @@ namespace SonarCrew.UI
 
         private void BuildWaterBar(Transform root)
         {
+            // Fila inferior compartida: la barra de agua va donde estaba el
+            // contador de chapas (pegada al borde inferior) y el contador queda
+            // a su lado, a la derecha. El aviso de las estaciones del HUD por
+            // jugador va por encima de esta fila.
             _waterBarImage = HudStyle.CreatePanel(root, "BarraAgua", new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 100f), new Vector2(720f, 34f),
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 48f), new Vector2(720f, 34f),
                 HudStyle.PanelDarker, HudStyle.Water, 3f);
 
             GameObject fill = new GameObject("Relleno", typeof(RectTransform), typeof(Image));
@@ -281,7 +323,7 @@ namespace SonarCrew.UI
             _platesText = HudStyle.CreateText(root, "TextoChapas", 23, HudStyle.TextSoft,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             HudStyle.Anchor(_platesText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 48f), new Vector2(600f, 32f));
+                new Vector2(0.5f, 0.5f), new Vector2(480f, 48f), new Vector2(200f, 32f));
             _platesText.text = string.Empty;
         }
     }

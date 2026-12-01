@@ -38,6 +38,9 @@ namespace SonarCrew.UI
         private float _nextAlarmAt;
         private float _nextPingAt;
 
+        /// <summary>La pantalla del sónar solo se abre en su estación; su ping también.</summary>
+        private bool _sonarStationInUse;
+
         private void Awake()
         {
             _source = gameObject.AddComponent<AudioSource>();
@@ -98,12 +101,18 @@ namespace SonarCrew.UI
             // Tono por jugador: refuerza de oído quién tomó la estación.
             int slot = crew != null && crew.Slot != null ? crew.Slot.Index : 0;
             Play(_occupy, 0.8f, 1f + 0.12f * slot);
+
+            if (station is SonarStation)
+                _sonarStationInUse = true;
         }
 
         private void OnStationReleased(IStation station, CrewController crew)
         {
             int slot = crew != null && crew.Slot != null ? crew.Slot.Index : 0;
             Play(_release, 0.6f, 1f + 0.12f * slot);
+
+            if (station is SonarStation)
+                _sonarStationInUse = false;
         }
 
         private void OnAlarmRaised()
@@ -141,9 +150,10 @@ namespace SonarCrew.UI
 
         private void OnSonarContactsUpdated(System.Collections.Generic.IReadOnlyList<SonarContact> contacts)
         {
-            // El silencio en agua despejada también informa: solo pings con contactos.
+            // El ping es el monitor de la estación de sónar: solo suena cuando
+            // alguien la está usando. En agua despejada, silencio.
             int count = contacts != null ? contacts.Count : 0;
-            if (count == 0 || Time.time < _nextPingAt) return;
+            if (count == 0 || !_sonarStationInUse || Time.time < _nextPingAt) return;
             _nextPingAt = Time.time + 0.6f;
             Play(_ping, SonarVolume);
         }

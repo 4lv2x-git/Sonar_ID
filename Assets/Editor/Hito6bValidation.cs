@@ -45,6 +45,7 @@ namespace SonarCrew.EditorTools
         private static int _sonarEvents;
         private static StationBase _station;
         private static CrewController _crew;
+        private static MapTableStation _mapStation;
 
         [MenuItem("SonarCrew/Hito 6b (persona B)/Validar HUD y gamefeel", false, 61)]
         public static void RunBatchPlay()
@@ -135,14 +136,28 @@ namespace SonarCrew.EditorTools
                     if (Time.realtimeSinceStartup - _phaseStart < SonarListenSeconds) return;
 
                     RunBannerOccupiedChecks();
+                    Check(_sonarEvents > 0, "el SonarSystem emite contactos y el HUD puede consumirlos (" +
+                          _sonarEvents + " eventos en " + SonarListenSeconds + " s)");
+                    RunScopeVisibleChecks(true);
                     ReleaseStation();
                     _phase = 2;
                     return;
 
                 case 2:
                     RunBannerReleasedChecks();
-                    Check(_sonarEvents > 0, "el SonarSystem emite contactos y el HUD puede consumirlos (" +
-                          _sonarEvents + " eventos en " + SonarListenSeconds + " s)");
+                    RunScopeVisibleChecks(false);
+                    OccupyMapStation();
+                    _phase = 3;
+                    return;
+
+                case 3:
+                    RunEagleVisibleChecks(true);
+                    if (_mapStation != null) _mapStation.Release(_crew);
+                    _phase = 4;
+                    return;
+
+                case 4:
+                    RunEagleVisibleChecks(false);
                     Finish();
                     return;
             }
@@ -186,7 +201,46 @@ namespace SonarCrew.EditorTools
 
             Check(built >= 1, "al menos un HUD está construido (slots activos: " + built + ")");
 
+            // La pantalla del sónar está cerrada por defecto: se abre al ocupar
+            // su estación, y su etiqueta también.
+            foreach (StationHUD hud in huds)
+            {
+                if (hud.transform.childCount == 0) continue;
+                GameObject scope = FindDescendant(hud, "Sonar");
+                Check(scope != null && !scope.activeInHierarchy,
+                    "la pantalla del sónar está oculta por defecto");
+                GameObject label = FindDescendant(hud, "EtiquetaSonar");
+                Check(label != null && !label.activeInHierarchy,
+                    "la etiqueta del sónar está oculta por defecto");
+            }
+
             IntegrityHUD integrity = FindFirst<IntegrityHUD>();
+
+            // La vista de águila también está cerrada: se consulta en la mesa
+            // de la sala de información.
+            GameObject eagle = FindDescendant(integrity, "VistaAguila");
+            Check(eagle != null && !eagle.activeInHierarchy,
+                "la vista de águila está oculta por defecto (se abre con la mesa de información)");
+
+            // Fila inferior: barra de agua donde estaba el contador de chapas,
+            // contador a su lado y aviso de estaciones por encima.
+            GameObject bar = FindDescendant(integrity, "BarraAgua");
+            Check(bar != null && Mathf.Abs(bar.GetComponent<RectTransform>().anchoredPosition.y - 48f) < 2f,
+                "la barra de agua está en la fila inferior (y=48)");
+            GameObject plates = FindDescendant(integrity, "TextoChapas");
+            Check(plates != null &&
+                  Mathf.Abs(plates.GetComponent<RectTransform>().anchoredPosition.x - 480f) < 2f &&
+                  Mathf.Abs(plates.GetComponent<RectTransform>().anchoredPosition.y - 48f) < 2f,
+                "el contador de chapas queda al lado de la barra de agua (x=480)");
+
+            foreach (StationHUD hud in huds)
+            {
+                if (hud.transform.childCount == 0) continue;
+                GameObject prompt = FindDescendant(hud, "Aviso");
+                Check(prompt != null && prompt.GetComponent<RectTransform>().anchoredPosition.y >= 100f,
+                    "el aviso de estación queda por encima de la barra de agua (y=110)");
+            }
+
             Check(HasChild(integrity, "VistaAguila"), "el panel de integridad tiene vista de águila");
             Check(HasChild(integrity, "SalaMANDOS"), "la vista de águila marca la sala de mandos");
             Check(HasChild(integrity, "SalaMÁQUINAS"), "la vista de águila marca la sala de máquinas");
@@ -287,6 +341,53 @@ namespace SonarCrew.EditorTools
                 "hay un aviso breve al soltar la estación");
         }
 
+        /// <summary>La pantalla del sónar solo se abre con su estación ocupada.</summary>
+        private static void RunScopeVisibleChecks(bool expected)
+        {
+            StationHUD hud = HudOf(_crew);
+            if (hud == null)
+            {
+                Check(false, "el HUD del tripulante existe para revisar el sónar");
+                return;
+            }
+
+            GameObject scope = FindDescendant(hud, "Sonar");
+            Check(scope != null && scope.activeInHierarchy == expected,
+                expected
+                    ? "la pantalla del sónar se abre al ocupar la estación de sónar"
+                    : "la pantalla del sónar se cierra al soltar la estación de sónar");
+        }
+
+        /// <summary>Ocupa la mesa de la sala de información, que abre la vista de águila.</summary>
+        private static void OccupyMapStation()
+        {
+            _mapStation = FindFirst<MapTableStation>();
+            if (_mapStation == null || _crew == null)
+            {
+                Check(false, "hay mesa de información y tripulante para probar la vista de águila");
+                return;
+            }
+
+            Vector3 stationPosition = _mapStation.StationTransform.position;
+            _crew.transform.position = new Vector3(stationPosition.x + 1.2f,
+                _crew.transform.position.y, stationPosition.z);
+
+            Check(_mapStation.TryOccupy(_crew),
+                "el tripulante ocupa la mesa de información (" + _mapStation.StationName + ")");
+        }
+
+        /// <summary>La vista de águila solo se ve con la mesa de información ocupada.</summary>
+        private static void RunEagleVisibleChecks(bool expected)
+        {
+            if (_mapStation == null) return;
+
+            GameObject eagle = FindDescendant(FindFirst<IntegrityHUD>(), "VistaAguila");
+            Check(eagle != null && eagle.activeInHierarchy == expected,
+                expected
+                    ? "la vista de águila se abre al ocupar la mesa de información"
+                    : "la vista de águila se cierra al soltar la mesa de información");
+        }
+
         // ------------------------------------------------------------ helpers
 
         private static StationHUD HudOf(CrewController crew)
@@ -299,13 +400,19 @@ namespace SonarCrew.EditorTools
         /// <summary>Busca un descendiente por nombre, activo o no.</summary>
         private static bool HasChild(Component root, string childName)
         {
-            if (root == null) return false;
+            return FindDescendant(root, childName) != null;
+        }
+
+        /// <summary>Devuelve el descendiente por nombre, activo o no, o null.</summary>
+        private static GameObject FindDescendant(Component root, string childName)
+        {
+            if (root == null) return null;
 
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
             {
-                if (child.name == childName) return true;
+                if (child.name == childName) return child.gameObject;
             }
-            return false;
+            return null;
         }
 
         private static bool HasText(Component root, string content)

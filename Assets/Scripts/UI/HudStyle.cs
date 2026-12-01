@@ -180,13 +180,22 @@ namespace SonarCrew.UI
             return text;
         }
 
-        /// <summary>Imagen circular (por ejemplo, blips del sónar o gota de fuga).</summary>
+        /// <summary>
+        /// Imagen circular anclada al punto de pivote: `pivot` es a la vez el
+        /// anchor (min y max) y la esquina de referencia del `offset` (por
+        /// ejemplo, pivot (1,0) + offset (-186,186) = esquina inferior derecha,
+        /// 186 px hacia dentro). Sin anchors explícitos, un RectTransform recién
+        /// creado ancla al centro del padre (0.5,0.5) y el círculo acaba flotando
+        /// en mitad del panel.
+        /// </summary>
         public static Image CreateCircle(Transform parent, string name, Vector2 pivot, Vector2 offset,
             Vector2 size, Color color)
         {
             GameObject circleObject = new GameObject(name, typeof(RectTransform), typeof(Image));
             RectTransform rect = circleObject.GetComponent<RectTransform>();
             rect.SetParent(parent, false);
+            rect.anchorMin = pivot;
+            rect.anchorMax = pivot;
             rect.pivot = pivot;
             rect.anchoredPosition = offset;
             rect.sizeDelta = size;
