@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3431b81186a07ed4083df782821f73cf, type: 3}
   m_Name: SubmarineMotorConfig
   m_EditorClassIdentifier: Assembly-CSharp::SonarCrew.Submarine.SubmarineMotorConfig
-  thrustAcceleration: 8
-  verticalAcceleration: 5
-  maxThrustSpeed: 6
-  maxVerticalSpeed: 3
+  thrustAcceleration: 20
+  verticalAcceleration: 10
+  maxThrustSpeed: 120
+  maxVerticalSpeed: 20
   wheelTorque: 120
   maxAngularSpeed: 45
   linearDrag: 1.4
