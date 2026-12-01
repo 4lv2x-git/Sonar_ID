@@ -251,6 +251,18 @@ namespace SonarCrew.EditorTools
                     EditorUtility.SetDirty(flora);
                 }
             }
+            // 6a (revisión visual): los corales apagado y terro eran tan claros
+            // que sus lóbulos achatados leían como cajas grises de placeholder
+            // (view_13); un paso más oscuros para que lean como coral muted.
+            foreach (string floraName in new[] { "Mat_Coral_Apagado", "Mat_Coral_Terro" })
+            {
+                Material coral = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/" + floraName + ".mat");
+                if (coral == null) continue;
+                coral.SetColor("_BaseColor", floraName == "Mat_Coral_Apagado"
+                    ? new Color(0.32f, 0.34f, 0.30f)
+                    : new Color(0.42f, 0.32f, 0.20f));
+                EditorUtility.SetDirty(coral);
+            }
             Material matKelp = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Mat_Kelp_Malla.mat");
             if (matKelp != null)
             {
@@ -279,7 +291,8 @@ namespace SonarCrew.EditorTools
             BuildArches(mapRoot, worldLayer);
             BuildRocks(mapRoot, worldLayer);
             BuildCurrents(mapRoot, hullLayer);
-            BuildMines(mapRoot);
+            BuildMines(mapRoot, worldLayer);
+            WireHazards(mapRoot, hullLayer, hazardLayer);
             BuildSpires(mapRoot, worldLayer);
             BuildGrotto(mapRoot, worldLayer);
             BuildFlora(mapRoot);
@@ -292,6 +305,11 @@ namespace SonarCrew.EditorTools
             BuildAtmosphere();
             BuildFillLight(mapRoot);
             BuildPreviewUtilities();
+
+            // Hito 6a: todo lo visible del mapa en capas del mapa (World, salvo
+            // las minas en Hazard) — la cámara del gancho filtra por
+            // World|Hazard|HullProxy y el vestuario en Default no se dibujaba.
+            UnifyMapLayers(mapRootGo, worldLayer, hazardLayer);
 
             FixNonUrpMaterials(mapRootGo);
 

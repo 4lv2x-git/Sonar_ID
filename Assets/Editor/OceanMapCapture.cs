@@ -171,12 +171,16 @@ namespace SonarCrew.EditorTools
             GameView[] gameplay =
             {
                 GameView.Relative("view_01_bahia_norte", 0f, 20f, 10f, 0f, -8f, 120f, 50f),
-                // Bahía oeste: bosque de kelp en (−40, 60) — cámara a 25 m del
-                // sujeto (r8: con niebla 0.013 nada a más de 50 m es visible).
-                GameView.Relative("view_02_bahia_oeste", -45f, 40f, 8f, 5f, -2f, 22f, 50f),
-                // Boca de la bahía: sea stack en (72, 20) a ~35 m, desde el
-                // suroeste para no meter la cámara dentro de su sombra.
-                GameView.Relative("view_03_bosque_columnas", 45f, -5f, 14f, 27f, -6f, 25f, 50f),
+                // Bahía oeste: bosque de kelp en (−40, 60) visto desde su norte.
+                // 6a: tres rondas con Columna_02 (−48, 55) a 9 m del bosque
+                // entrando por arriba de cualquier toma cercana (vació una,
+                // voladizo en otra); desde el norte queda detrás de la cámara
+                // y el bosque se lee como zona con las matas del sur detrás.
+                GameView.Relative("view_02_bahia_oeste", -40f, 95f, 8f, 0f, -2f, -35f, 50f),
+                // Boca de la bahía: sea stack en (72, 20). 6a: a ~85 m llenaba
+                // el encuadre por arriba; la mira a media altura del stack
+                // (vanos entre −40 y +5) lo encaja entero con la bahía around.
+                GameView.AbsoluteY("view_03_bosque_columnas", 18f, -45f, 14f, 54f, 65f, -17f, 50f),
                 // Arco 1 en (10, 250) — hover alto y pitch suave para no cortar
                 // la clave.
                 GameView.Relative("view_04_arco1_frente", -4f, 198f, 15f, 14f, -2f, 52f, 50f),
@@ -192,13 +196,19 @@ namespace SonarCrew.EditorTools
                 GameView.AbsoluteY("view_08_minas_aprox", 90f, 688f, 14f, -5f, 52f, -78f, 50f),
                 // Portal de la fosa: arco 4 en (0, 962), vano a −90.
                 GameView.AbsoluteY("view_09_portal_fosa", 0f, 930f, 16f, 0f, 32f, -90f, 50f),
-                // Interior de la fosa: desde dentro del pozo, de frente a la plaza.
-                GameView.AbsoluteY("view_10_fosa_interior", 0f, 1256.5f, 12f, 0f, -55f, -175f, 55f),
+                // Interior de la fosa: la plaza y la perla desde la
+                // aproximación norte (la meseta). 6a: desde z 1256 el canto de
+                // la plaza tapaba el monumento (tres rondas de "muro de
+                // bloques"); las tomas buenas del monumento estaban a
+                // z 1183-1241, así que se tira la vista desde el norte a
+                // 60 m, a cota de borde, mirando al pedestal bajo el techo.
+                GameView.AbsoluteY("view_10_fosa_interior", 0f, 1140f, 32f, 0f, 61.5f, -174f, 55f),
                 // Tesoro desde el sur de la fosa, de frente al monumento.
                 GameView.AbsoluteY("view_11_tesoro_sur", 0f, 1241.5f, 12f, 0f, -40f, -176f, 50f),
                 GameView.AbsoluteY("view_12_tesoro_perfil", -18f, 1183.5f, 16f, 18f, 18f, -170f, 50f),
                 // Picado del gancho sobre el bosque de kelp de la terraza 1.
-                GameView.Relative("view_13_gancho_terraza", 0f, 415f, 16f, 0f, -14f, 30f, 60f),
+                // 6a: pitch −14 dejaba media imagen de arena vacía; más picado.
+                GameView.Relative("view_13_gancho_terraza", 0f, 420f, 16f, 0f, -20f, 30f, 60f),
                 // Picado 12-18º sobre la puerta A desde el ESTE, cuerpos en
                 // cuadro sin cortarlos por arriba.
                 GameView.Relative("view_14_gancho_minas", 100f, 700f, 12f, -45f, -4f, 38f, 60f),
@@ -267,29 +277,20 @@ namespace SonarCrew.EditorTools
                     " xz=(" + x.ToString("F0") + "," + z.ToString("F0") + ")" +
                     " HeightAt=" + OceanMapSetup.HeightAt(x, z).ToString("F1"));
             }
-            // R17: proyectar los renderers al viewport de view_15 para
-            // identificar por NOMBRE los objetos de la mitad superior del
-            // encuadre (el "bloque flotante" de tres rondas).
-            View v15 = System.Array.Find(views, v => v.Name.Contains("view_15"));
-            GameObject dumpCam = new GameObject("DumpCam");
-            Camera dc = dumpCam.AddComponent<Camera>();
-            dumpCam.transform.SetParent(root.transform, false);
-            dumpCam.transform.localPosition = v15.Position;
-            dumpCam.transform.LookAt(root.transform.TransformPoint(v15.LookAt));
-            dc.fieldOfView = 50f;
-            // R17: aspecto REAL de captura (1280x720) — con el aspecto por
-            // defecto (1) las coordenadas vp.x no correspondian al PNG.
-            dc.aspect = 1280f / 720f;
-            foreach (Renderer rr in root.GetComponentsInChildren<Renderer>())
+            // R17: proyectar los renderers al viewport de las vistas indicadas
+            // para identificar por NOMBRE los objetos del encuadre. 6a: se
+            // añaden view_02, view_04 y view_05 para diagnosticar la roca del
+            // voladizo de la bahía oeste, la cuña negra de la pata derecha del
+            // arco 1 y las "rocas octaédricas blancas" del arco 2; y view_13
+            // (cajas grises sobre la terraza) y view_16 (minas de la boca).
+            foreach (string viewName in new[]
+                     { "view_02", "view_04", "view_05", "view_10", "view_13", "view_15", "view_16" })
             {
-                Vector3 vp = dc.WorldToViewportPoint(rr.bounds.center);
-                if (vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f &&
-                    rr.bounds.size.magnitude > 0.3f)
-                    Debug.Log("DUMP v15 frame: " + rr.name + " px=(" +
-                        Mathf.RoundToInt(vp.x * 1280f) + "," +
-                        Mathf.RoundToInt((1f - vp.y) * 720f) + ") dist=" + vp.z.ToString("F0") +
-                        " tam=" + rr.bounds.size.ToString("F1"));
+                View view = System.Array.Find(views, v => v.Name.Contains(viewName));
+                if (view.Name == null) continue;
+                DumpViewFrame(root, view);
             }
+
             // R17: verificacion de contacto — bounds.min contra el suelo bajo
             // la huella, para toda aguja, jamba y roca grande del mapa.
             float rootY = root.transform.position.y;
@@ -341,8 +342,32 @@ namespace SonarCrew.EditorTools
                         " sueloHuella=" + minFloor.ToString("F1") +
                         " (" + (minFloor - topMap).ToString("F1") + " m bajo tierra)");
             }
-            Object.DestroyImmediate(dumpCam);
             Debug.Log("DUMP fin");
+        }
+
+        /// <summary>Vuelca por nombre los renderers proyectados al encuadre de una vista (px del PNG).</summary>
+        private static void DumpViewFrame(GameObject root, View view)
+        {
+            GameObject dumpCam = new GameObject("DumpCam_" + view.Name);
+            Camera dc = dumpCam.AddComponent<Camera>();
+            dumpCam.transform.SetParent(root.transform, false);
+            dumpCam.transform.localPosition = view.Position;
+            dumpCam.transform.LookAt(root.transform.TransformPoint(view.LookAt));
+            dc.fieldOfView = view.Fov;
+            // R17: aspecto REAL de captura (1280x720) — con el aspecto por
+            // defecto (1) las coordenadas vp.x no correspondian al PNG.
+            dc.aspect = 1280f / 720f;
+            foreach (Renderer rr in root.GetComponentsInChildren<Renderer>())
+            {
+                Vector3 vp = dc.WorldToViewportPoint(rr.bounds.center);
+                if (vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f &&
+                    rr.bounds.size.magnitude > 0.3f)
+                    Debug.Log("DUMP " + view.Name + " frame: " + rr.name + " px=(" +
+                        Mathf.RoundToInt(vp.x * 1280f) + "," +
+                        Mathf.RoundToInt((1f - vp.y) * 720f) + ") dist=" + vp.z.ToString("F0") +
+                        " tam=" + rr.bounds.size.ToString("F1"));
+            }
+            Object.DestroyImmediate(dumpCam);
         }
 
         /// <summary>Renderiza un fotograma hacia un RT descartable para forzar

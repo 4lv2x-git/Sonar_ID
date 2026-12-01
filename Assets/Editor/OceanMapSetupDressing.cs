@@ -78,9 +78,12 @@ namespace SonarCrew.EditorTools
                         float ox = new[] { 0f, -1.4f, 1.5f, -0.6f }[lobe];
                         float oz = new[] { 0f, 0.8f, 0.2f, -1.6f }[lobe];
                         blob.transform.localPosition = new Vector3(ox, 0f, oz);
+                        // 6a: bun en vez de placa (1.0-1.5 → 1.9-2.7 de alto):
+                        // achatados leían como cajas de aristas rectas a 40-50 m
+                        // (view_13, dos rondas de revisión visual).
                         blob.transform.localScale = new Vector3(
                             2.2f + (float)rng.NextDouble() * 1.2f,
-                            1.0f + (float)rng.NextDouble() * 0.5f,
+                            1.9f + (float)rng.NextDouble() * 0.8f,
                             2.2f + (float)rng.NextDouble() * 1.2f);
                         blob.GetComponent<MeshRenderer>().sharedMaterial = mat;
                         FixNonUrpMaterials(blob);
@@ -153,6 +156,10 @@ namespace SonarCrew.EditorTools
                     tiny.transform.localScale = Vector3.one * (0.8f + (float)rng.NextDouble() * 1.6f);
                     StripColliders(tiny);
                     FixNonUrpMaterials(tiny);
+                    // 6a (revisión visual): el material convertido de estas
+                    // rocas RPG era claro y plano y leía como placa placeholder
+                    // blanca (view_05); al mate de rocas del mapa.
+                    Tint(tiny, EnsureMatteRockMaterial());
                     // Apoyado por bounds (r4): el pivote del prefab no está en la
                     // base y a ojos del periscopio quedaban flotando. Hundido
                     // 0,3 m: en pendiente el centro del bounds queda alto.
@@ -898,6 +905,10 @@ namespace SonarCrew.EditorTools
                     tiny.transform.localScale = Vector3.one * (0.8f + (float)rng.NextDouble() * 1.6f);
                     StripColliders(tiny);
                     FixNonUrpMaterials(tiny);
+                    // 6a: mismo mate que el resto de rocas (ver Guijarro_ en
+                    // BuildFlora): las losas planas del prefab leían como
+                    // placeholders blancos sobre la arena.
+                    Tint(tiny, EnsureMatteRockMaterial());
                     SnapToFloor(tiny, y, 0.3f);
                 }
             }
@@ -1028,6 +1039,10 @@ namespace SonarCrew.EditorTools
             if (spot == null) problems.Add("No hay TreasureSpot.");
             else if ((spot.transform.localPosition - TreasureSpot).magnitude > 0.01f)
                 problems.Add("TreasureSpot desplazado (local): " + spot.transform.localPosition);
+
+            // Hito 6a: cableado de corrientes/minas, capas de todo lo sólido y
+            // visible, terreno, raíces de escena y props hundidos.
+            ValidateHazards6a(mapRoot, problems);
 
             return problems;
         }
