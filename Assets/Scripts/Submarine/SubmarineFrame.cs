@@ -57,6 +57,21 @@ namespace SonarCrew.Submarine
             }
         }
 
+        /// <summary>
+        /// Punto del mundo físico → coordenada de mapa. Helper del marco para los
+        /// sistemas del submarino (sónar, gancho); no forma parte de ISubmarinePose.
+        /// </summary>
+        public Vector3 WorldToMap(Vector3 worldPoint)
+        {
+            return proxy != null ? MapPosition + (worldPoint - proxy.transform.position) : worldPoint;
+        }
+
+        /// <summary>Coordenada de mapa → punto del mundo físico. Inversa de WorldToMap.</summary>
+        public Vector3 MapToWorld(Vector3 mapPoint)
+        {
+            return proxy != null ? proxy.transform.position + (mapPoint - MapPosition) : mapPoint;
+        }
+
         private void Awake()
         {
             if (proxy == null) proxy = GetComponent<SubmarineProxy>();

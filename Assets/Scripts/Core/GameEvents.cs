@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using SonarCrew.Environment;
 using SonarCrew.Multiplayer;
 using SonarCrew.Stations;
+using SonarCrew.Submarine;
 
 namespace SonarCrew.Core
 {
@@ -32,6 +34,9 @@ namespace SonarCrew.Core
         /// <summary>Se pierde la partida: daño extremo o inundación completa (hito 5).</summary>
         public static event Action<DefeatReason> DefeatRaised;
 
+        /// <summary>Contactos del sónar (hito 3): instantánea inmutable en coordenadas de mapa.</summary>
+        public static event Action<IReadOnlyList<SonarContact>> SonarContactsUpdated;
+
         public static void RaiseDefeat(DefeatReason reason)
         {
             DefeatRaised?.Invoke(reason);
@@ -40,6 +45,11 @@ namespace SonarCrew.Core
         public static void RaiseTreasureRecovered(TreasureCollectible treasure)
         {
             TreasureRecovered?.Invoke(treasure);
+        }
+
+        public static void RaiseSonarContactsUpdated(IReadOnlyList<SonarContact> contacts)
+        {
+            SonarContactsUpdated?.Invoke(contacts);
         }
 
         public static void RaiseHullImpacted(float impulse, Vector3 point, HullZone zone, DamageLevel level)
@@ -60,6 +70,11 @@ namespace SonarCrew.Core
         public static void RaiseAlarm()
         {
             AlarmRaised?.Invoke();
+        }
+
+        public static void RaiseSonarContactsUpdated(IReadOnlyList<SonarContact> contacts)
+        {
+            SonarContactsUpdated?.Invoke(contacts);
         }
 
         public static void RaisePlayerDeviceAssigned(int slot, Gamepad pad)
