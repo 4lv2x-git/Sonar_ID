@@ -1,6 +1,7 @@
 using UnityEngine;
 using SonarCrew.Core;
 using SonarCrew.Stations;
+using SonarCrew.Submarine;
 
 namespace SonarCrew.Multiplayer
 {
@@ -11,6 +12,7 @@ namespace SonarCrew.Multiplayer
     /// ninguna pose móvil (lo que se desplaza por el mapa es la cápsula del proxy).
     /// Al operar una estación el stick izquierdo sigue moviendo al tripulante
     /// (para poder alejarse y soltarla) y el derecho pasa al mando de la estación.
+    /// Hito 5: cerca de una fuga de la sala, Interact cierra el daño con una chapa.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class CrewController : MonoBehaviour
@@ -64,6 +66,9 @@ namespace SonarCrew.Multiplayer
 
         /// <summary>Estación más cercana, ocupada o no (el HUD explica el motivo).</summary>
         public IStation CurrentStation { get; private set; }
+
+        /// <summary>Fuga más cercana: se repara con Interact y una chapa (hito 5).</summary>
+        public RepairPoint CurrentRepairPoint { get; private set; }
 
         /// <summary>Estación que este tripulante está operando, si hay alguna.</summary>
         public IStation OccupiedStation { get; private set; }
@@ -153,12 +158,26 @@ namespace SonarCrew.Multiplayer
         {
             RefreshNearestStation(dt);
 
-            if (router.GetInteractPressed(_slot.Index))
+            RepairPoint repair = CurrentRepairPoint;
+            bool wantsRepair = repair != null && repair.NeedsRepair;
+            int slot = _slot.Index;
+
+            if (router.GetInteractPressed(slot))
             {
                 if (OccupiedStation != null)
                     OccupiedStation.Release(this);
-                else if (CurrentStation != null)
+                else if (!wantsRepair && CurrentStation != null)
                     CurrentStation.TryOccupy(this);
+            }
+
+            // Reparación sostenida: se avanza mientras se mantiene el botón y se
+            // pierde el avance al soltarlo o si la sala deja de necesitarlo.
+            if (repair != null)
+            {
+                if (wantsRepair && OccupiedStation == null && router.GetInteractHeld(slot))
+                    repair.Hold(this, dt);
+                else
+                    repair.Cancel();
             }
 
             if (OccupiedStation != null)
@@ -169,20 +188,30 @@ namespace SonarCrew.Multiplayer
             }
         }
 
-        /// <summary>Escanea a ~6 Hz: localizar la estación cercana no necesita cadencia de frame.</summary>
+        /// <summary>Escanea a ~6 Hz: localizar la estación no necesita cadencia de frame.</summary>
         private void RefreshNearestStation(float dt)
         {
             _scanTimer -= dt;
             if (_scanTimer > 0f) return;
             _scanTimer = StationScanInterval;
-            CurrentStation = FindNearestStation();
+
+            ScanNearby(out IStation station, out RepairPoint repairPoint);
+            CurrentStation = station;
+            CurrentRepairPoint = repairPoint;
         }
 
-        private IStation FindNearestStation()
+        /// <summary>
+        /// Un único barrido resuelve las dos cosas que se pueden usar con Interact:
+        /// la estación (tiene prioridad) y la fuga de la sala.
+        /// </summary>
+        private void ScanNearby(out IStation station, out RepairPoint repairPoint)
         {
             Vector3 eye = transform.position + Vector3.up * 0.9f;
-            IStation best = null;
-            float bestSqr = interactRadius * interactRadius;
+            station = null;
+            repairPoint = null;
+
+            float bestStationSqr = interactRadius * interactRadius;
+            float bestRepairSqr = interactRadius * interactRadius;
 
             int count = Physics.OverlapSphereNonAlloc(eye, interactRadius, _stationHits, stationLayer, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
@@ -191,24 +220,34 @@ namespace SonarCrew.Multiplayer
                 _stationHits[i] = null;
                 if (hit == null) continue;
 
-                IStation station = hit.GetComponentInParent<IStation>();
-                if (station == null) continue;
-
-                // Distancia a la pieza más cercana de la estación, no a su
-                // raíz: en el mapa interior las estaciones grandes (motor,
-                // mesa del mapa) tienen la raíz a más de 2,2 m del único sitio
-                // donde el tripulante cabe de pie junto a ellas, y con la raíz
-                // como referencia quedaban fuera de alcance.
-                Vector3 closest = hit.bounds.ClosestPoint(eye);
-                float sqr = (closest - eye).sqrMagnitude;
-                if (sqr < bestSqr)
+                IStation found = hit.GetComponentInParent<IStation>();
+                if (found != null)
                 {
-                    bestSqr = sqr;
-                    best = station;
+                    // Distancia a la pieza más cercana de la estación, no a su
+                    // raíz: en el mapa interior las estaciones grandes (motor,
+                    // mesa del mapa) tienen la raíz a más de 2,2 m del único
+                    // sitio donde el tripulante cabe de pie junto a ellas, y con
+                    // la raíz como referencia quedaban fuera de alcance.
+                    Vector3 closest = hit.bounds.ClosestPoint(eye);
+                    float sqr = (closest - eye).sqrMagnitude;
+                    if (sqr < bestStationSqr)
+                    {
+                        bestStationSqr = sqr;
+                        station = found;
+                    }
+                    continue;
+                }
+
+                RepairPoint point = hit.GetComponentInParent<RepairPoint>();
+                if (point == null) continue;
+
+                float repairSqr = (point.transform.position - eye).sqrMagnitude;
+                if (repairSqr < bestRepairSqr)
+                {
+                    bestRepairSqr = repairSqr;
+                    repairPoint = point;
                 }
             }
-
-            return best;
         }
 
         /// <summary>Lo llama la estación cuando este tripulante la ocupa. Devuelve false si ya ocupaba otra.</summary>

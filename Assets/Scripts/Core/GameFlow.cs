@@ -21,6 +21,7 @@ namespace SonarCrew.Core
     /// escena de B) sin tocar `Bootstrap`, que es de A.
     /// Hito 4: recuperar el único tesoro pasa la partida a victoria y cualquier
     /// jugador puede reiniciarla desde la pantalla de resultado.
+    /// Hito 5: un daño extremo o la inundación completa la pasan a derrota.
     /// </summary>
     public class GameFlow : MonoBehaviour
     {
@@ -30,7 +31,10 @@ namespace SonarCrew.Core
         [Header("Escenas")]
         [Tooltip("Escena aditiva con el casco y las salas (propiedad de B).")]
         [SerializeField] private string interiorSceneName = "SubmarineInterior";
+        [Tooltip("Mapa a mano (propiedad de A). Su raíz se parenta bajo WorldRoot.")]
+        [SerializeField] private string mapSceneName = "OceanMap";
         [SerializeField] private bool loadInteriorOnStart = true;
+        [SerializeField] private bool loadMapOnStart = true;
 
         [Header("Objetivo")]
         [SerializeField] private bool allowRestart = true;
@@ -56,17 +60,22 @@ namespace SonarCrew.Core
         private void OnEnable()
         {
             GameEvents.TreasureRecovered += OnTreasureRecovered;
+            GameEvents.DefeatRaised += OnDefeatRaised;
         }
 
         private void OnDisable()
         {
             GameEvents.TreasureRecovered -= OnTreasureRecovered;
+            GameEvents.DefeatRaised -= OnDefeatRaised;
         }
 
         private void Start()
         {
             if (loadInteriorOnStart)
                 LoadInterior();
+
+            if (loadMapOnStart)
+                LoadMap();
 
             if (inputRouter == null)
             {
@@ -113,8 +122,8 @@ namespace SonarCrew.Core
 
         private void HandleRestartInput()
         {
-            // Cualquier jugador activo puede pedir otra partida desde la victoria.
-            if (State != GameState.Victory || !allowRestart || inputRouter == null) return;
+            // Cualquier jugador activo puede pedir otra partida desde la victoria o la derrota.
+            if ((State != GameState.Victory && State != GameState.Defeat) || !allowRestart || inputRouter == null) return;
 
             for (int i = 0; i < playerSlots.Length; i++)
             {
@@ -131,6 +140,18 @@ namespace SonarCrew.Core
 
             State = GameState.Victory;
             Debug.Log("[Hito 4] Tesoro recuperado: victoria.");
+        }
+
+        /// <summary>
+        /// Derrota por daño extremo o por inundación completa (hito 5). El motivo
+        /// lo decide quien la provoca; aquí solo se cierra la partida.
+        /// </summary>
+        private void OnDefeatRaised(DefeatReason reason)
+        {
+            if (State != GameState.Playing) return;
+
+            State = GameState.Defeat;
+            Debug.Log("[Hito 5] Derrota: " + reason + ".");
         }
 
         /// <summary>Vuelve a empezar: recarga la escena de arranque (y con ella el interior).</summary>
@@ -150,19 +171,35 @@ namespace SonarCrew.Core
         /// <summary>Carga el interior una sola vez y de forma aditiva.</summary>
         private void LoadInterior()
         {
-            if (string.IsNullOrEmpty(interiorSceneName)) return;
+            LoadAdditive(interiorSceneName, "el interior");
+        }
 
-            Scene existing = SceneManager.GetSceneByName(interiorSceneName);
+        /// <summary>
+        /// Carga el mapa a mano de forma aditiva, igual que el interior: la cápsula
+        /// y la sala estática siguen en sus escenas y el mapa aparece alrededor, con
+        /// su raíz parentada bajo `WorldRoot` por `MapRootAttachment`. Así hay rocas,
+        /// columnas y minas contra las que chocar sin fusionar escenas.
+        /// </summary>
+        private void LoadMap()
+        {
+            LoadAdditive(mapSceneName, "el mapa");
+        }
+
+        private static void LoadAdditive(string sceneName, string label)
+        {
+            if (string.IsNullOrEmpty(sceneName)) return;
+
+            Scene existing = SceneManager.GetSceneByName(sceneName);
             if (existing.IsValid() && existing.isLoaded) return;
 
-            if (!Application.CanStreamedLevelBeLoaded(interiorSceneName))
+            if (!Application.CanStreamedLevelBeLoaded(sceneName))
             {
-                Debug.LogWarning("GameFlow: la escena '" + interiorSceneName +
-                                 "' no está en Build Settings; el interior no se cargará.");
+                Debug.LogWarning("GameFlow: la escena '" + sceneName +
+                                 "' no está en Build Settings; " + label + " no se cargará.");
                 return;
             }
 
-            SceneManager.LoadSceneAsync(interiorSceneName, LoadSceneMode.Additive);
+            SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
         }
 
         /// <summary>Activa los slots 0..N-1 y reparte la pantalla entre ellos.</summary>

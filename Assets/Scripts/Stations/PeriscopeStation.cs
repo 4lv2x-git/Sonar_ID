@@ -5,20 +5,20 @@ using SonarCrew.Core;
 namespace SonarCrew.Stations
 {
     /// <summary>
-    /// Periscopio de la sala de mandos: cede la vista al ocupante y gira 360º en
-    /// horizontal con el stick derecho. Con daño grave se puede seguir mirando por
-    /// él, pero la cámara no rota.
+    /// Puesto del periscopio en la sala de mandos. El mástil y la cámara viven en
+    /// el casco (<see cref="PeriscopeRig"/>, sobre el proxy), así que aquí solo
+    /// queda el ocular que usa la tripulación: la estación le pasa el giro al
+    /// mástil y le cede la vista al ocupante, como el gancho.
+    /// Con daño grave se puede seguir mirando por él, pero la cabeza no rota.
     /// </summary>
     public class PeriscopeStation : StationBase
     {
         [Header("Periscopio")]
-        [SerializeField] private Transform periscopeHead;
-        [SerializeField] private Camera periscopeCamera;
         [SerializeField] private float turnSpeed = 140f;
         [SerializeField] private float minPitch = -35f;
         [SerializeField] private float maxPitch = 55f;
 
-        private Camera _crewCamera;
+        private PeriscopeRig _rig;
         private bool _locked;
         private float _yaw;
         private float _pitch;
@@ -35,31 +35,38 @@ namespace SonarCrew.Stations
             ? "Periscopio fijo (daño grave)"
             : "Rumbo " + Mathf.Repeat(_yaw, 360f).ToString("0") + "º";
 
+        private PeriscopeRig Rig
+        {
+            get
+            {
+                if (_rig == null && ServiceLocator.TryGet(out PeriscopeRig found))
+                    _rig = found;
+                return _rig;
+            }
+        }
+
+        protected override void OnStationStart()
+        {
+            if (Rig == null)
+                Debug.LogWarning("PeriscopeStation: no hay PeriscopeRig en el casco; el periscopio no da vista.");
+        }
+
         protected override void OnOccupied(CrewController crew)
         {
+            PeriscopeRig rig = Rig;
             Camera crewCamera = crew != null ? crew.CrewCamera : null;
-            if (crewCamera == null)
-            {
-                Debug.LogWarning("PeriscopeStation: el tripulante no tiene cámara; no se cede la vista.");
-                return;
-            }
-            if (periscopeCamera == null)
-            {
-                Debug.LogWarning("PeriscopeStation: sin cámara de periscopio asignada; la vista no se cede.");
-                return;
-            }
+            if (rig == null || crewCamera == null) return;
 
-            _crewCamera = crewCamera;
-            periscopeCamera.rect = _crewCamera.rect;
-            periscopeCamera.depth = _crewCamera.depth + 10;
-            periscopeCamera.enabled = true;
+            rig.SetCameraRect(crewCamera.rect, crewCamera.depth + 10);
+            rig.SetLook(_yaw, _pitch);
+            rig.SetCameraEnabled(true);
         }
 
         protected override void OnReleased(CrewController crew)
         {
-            if (periscopeCamera != null)
-                periscopeCamera.enabled = false;
-            _crewCamera = null;
+            PeriscopeRig rig = Rig;
+            if (rig != null)
+                rig.SetCameraEnabled(false);
         }
 
         protected override void OnOperate(InputRouter router, int slotIndex)
@@ -69,18 +76,15 @@ namespace SonarCrew.Stations
             Vector2 look = router.GetLook(slotIndex);
             _yaw += look.x * turnSpeed * Time.deltaTime;
             _pitch = Mathf.Clamp(_pitch - look.y * turnSpeed * Time.deltaTime, minPitch, maxPitch);
-            ApplyRotation();
+
+            PeriscopeRig rig = Rig;
+            if (rig != null)
+                rig.SetLook(_yaw, _pitch);
         }
 
         protected override void OnRoomDamage(DamageLevel level)
         {
             _locked = level >= DamageLevel.Grave;
-        }
-
-        private void ApplyRotation()
-        {
-            if (periscopeHead == null) return;
-            periscopeHead.localRotation = Quaternion.Euler(_pitch, _yaw, 0f);
         }
     }
 }

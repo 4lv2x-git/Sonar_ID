@@ -16,8 +16,6 @@ namespace SonarCrew.EditorTools
     public static class Hito1Setup
     {
         private const string BootstrapPath = "Assets/Scenes/Bootstrap.unity";
-        private const string DataFolder = "Assets/Data";
-        private const string FrameConfigPath = "Assets/Data/SubmarineFrameConfig.asset";
 
         private const string InteriorLayer = "Interior";
         private const string HullProxyLayer = "HullProxy";
@@ -36,7 +34,6 @@ namespace SonarCrew.EditorTools
         {
             EnsureLayers();
             EnsureInteriorVsHullDisabled();
-            SubmarineFrameConfig frameConfig = EnsureFrameConfig();
 
             Scene scene = EditorSceneManager.GetActiveScene();
             if (scene.path != BootstrapPath)
@@ -74,8 +71,6 @@ namespace SonarCrew.EditorTools
 
             SerializedObject frameSerialized = new SerializedObject(frame);
             frameSerialized.FindProperty("proxy").objectReferenceValue = proxy;
-            frameSerialized.FindProperty("worldRoot").objectReferenceValue = worldRoot.transform;
-            frameSerialized.FindProperty("config").objectReferenceValue = frameConfig;
             frameSerialized.ApplyModifiedPropertiesWithoutUndo();
 
             // Confines y sonda de terreno en coordenadas de mapa y solo con World/Hazard.
@@ -94,7 +89,6 @@ namespace SonarCrew.EditorTools
 
             BuildHullZones(submarine, hull as CapsuleCollider, hullLayer);
             TagInterior();
-            EnsureWorldPlaceholder(worldRoot.transform, worldLayer);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -153,22 +147,6 @@ namespace SonarCrew.EditorTools
 
             dynamics.ApplyModifiedProperties();
             AssetDatabase.SaveAssets();
-        }
-
-        /// <summary>Crea el asset de configuración del marco si no existe.</summary>
-        private static SubmarineFrameConfig EnsureFrameConfig()
-        {
-            if (!AssetDatabase.IsValidFolder(DataFolder))
-                AssetDatabase.CreateFolder("Assets", "Data");
-
-            SubmarineFrameConfig config = AssetDatabase.LoadAssetAtPath<SubmarineFrameConfig>(FrameConfigPath);
-            if (config == null)
-            {
-                config = ScriptableObject.CreateInstance<SubmarineFrameConfig>();
-                AssetDatabase.CreateAsset(config, FrameConfigPath);
-                AssetDatabase.SaveAssets();
-            }
-            return config;
         }
 
         /// <summary>
@@ -235,40 +213,6 @@ namespace SonarCrew.EditorTools
                 GameObject interiorObject = GameObject.Find(objectName);
                 if (interiorObject != null)
                     interiorObject.layer = layer;
-            }
-        }
-
-        /// <summary>
-        /// Mundo placeholder bajo el WorldRoot: un plano grande y unas columnas que
-        /// permiten ver el desplazamiento del mundo y el rebase. Hito 6a lo sustituye
-        /// por el mapa a mano.
-        /// </summary>
-        private static void EnsureWorldPlaceholder(Transform worldRoot, int worldLayer)
-        {
-            if (worldRoot.Find("WorldPlaceholder") != null) return;
-
-            GameObject placeholder = new GameObject("WorldPlaceholder");
-            Undo.RegisterCreatedObjectUndo(placeholder, "Crear mundo placeholder");
-            placeholder.transform.SetParent(worldRoot, false);
-            placeholder.layer = worldLayer;
-
-            GameObject plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            Undo.RegisterCreatedObjectUndo(plane, "Crear plano placeholder");
-            plane.name = "Ground";
-            plane.layer = worldLayer;
-            plane.transform.SetParent(placeholder.transform, false);
-            plane.transform.localPosition = new Vector3(0f, -6f, 0f);
-            plane.transform.localScale = new Vector3(20f, 1f, 20f);
-
-            for (int i = 0; i < 6; i++)
-            {
-                GameObject column = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Undo.RegisterCreatedObjectUndo(column, "Crear columna placeholder");
-                column.name = "Column" + i;
-                column.layer = worldLayer;
-                column.transform.SetParent(placeholder.transform, false);
-                column.transform.localPosition = new Vector3((i % 2 == 0 ? -1f : 1f) * 15f, -3f, 20f + i * 20f);
-                column.transform.localScale = new Vector3(3f, 6f, 3f);
             }
         }
     }
