@@ -37,18 +37,8 @@ namespace SonarCrew.EditorTools
         private const float CorridorHalfWidth = 3.5f;
         private const float HullInner = 19.5f;
 
-        // Hito 4: el gancho arranca justo debajo del suelo del casco (el forjado
-        // ocupa de y = -1 a y = 0) y llega al fondo placeholder del mapa.
-        private const float HookDropBelowFloor = -1.05f;
-        private const float HookMaxDepth = 7.5f;
-        private const float HookWinchSpeed = 2.5f;
-        private const float HookCaptureRadius = 1.2f;
-
-        /// <summary>Vista fija del gancho: en el casco, a un lado del cable.</summary>
-        private static readonly Vector3 HookCameraOffset = new Vector3(0.55f, -1.3f, 0.55f);
-
-        /// <summary>Punto al que mira la cámara del gancho (marco del gancho).</summary>
-        private static readonly Vector3 HookCameraTarget = new Vector3(0f, -4.95f, 0f);
+        /// <summary>Segundos que hay que mantener el botón de reparar para cerrar una fuga.</summary>
+        private const float RepairSeconds = 5f;
 
         private enum StationKind
         {
@@ -69,6 +59,8 @@ namespace SonarCrew.EditorTools
             public Material Body;
             public Material Accent;
             public Material Screen;
+            public Material Leak;
+            public Material Water;
         }
 
         private sealed class RoomSpec
@@ -133,7 +125,7 @@ namespace SonarCrew.EditorTools
 
                 BuildWalls(structure, palette.Wall);
                 BuildRooms(roomsRoot, root.transform, palette, prefabs);
-                PowerSystem powerSystem = BuildSystems(systems, palette);
+                PowerSystem powerSystem = BuildSystems(systems, roomsRoot, palette);
                 WireEngineRoom(roomsRoot, systems, powerSystem);
 
                 if (!EditorSceneManager.SaveScene(scene, InteriorScenePath))
@@ -347,6 +339,49 @@ namespace SonarCrew.EditorTools
                     if (!prefabs.TryGetValue(spec.Kind, out GameObject prefab)) continue;
                     InstantiateStation(spec, prefab, roomNode.transform, hullRoot);
                 }
+
+                BuildRepairPoint(roomNode.transform, zone, palette);
+            }
+        }
+
+        /// <summary>
+        /// Fuga de la sala (hito 5): marca que el tripulante ve solo cuando la sala
+        /// está dañada y desde la que cierra el daño con una chapa. Va dentro de la
+        /// sala, lejos de las estaciones, para que operar y reparar no se confundan.
+        /// </summary>
+        private static void BuildRepairPoint(Transform roomNode, HullRoom room, Palette palette)
+        {
+            GameObject point = new GameObject("Fuga");
+            point.transform.SetParent(roomNode, false);
+            point.transform.localPosition = RepairPointLocalPosition(room.Zone);
+
+            GameObject mark = CreateBox(point.transform, "Marca", new Vector3(0f, 0.85f, 0f),
+                new Vector3(0.5f, 1.7f, 0.5f), Quaternion.identity, palette.Leak);
+            Object.DestroyImmediate(mark.GetComponent<Collider>());
+            Renderer markRenderer = mark.GetComponent<Renderer>();
+            // Oculta en la escena: RepairPoint la enciende mientras la sala esté dañada.
+            markRenderer.enabled = false;
+
+            SphereCollider reach = point.AddComponent<SphereCollider>();
+            reach.isTrigger = true;
+            reach.radius = 1.8f;
+            reach.center = new Vector3(0f, 1f, 0f);
+
+            RepairPoint repair = point.AddComponent<RepairPoint>();
+            repair.Configure(room, markRenderer, RepairSeconds);
+        }
+
+        /// <summary>Punto de la fuga dentro de cada sala (coordenadas locales de la sala).</summary>
+        private static Vector3 RepairPointLocalPosition(HullZone zone)
+        {
+            switch (zone)
+            {
+                case HullZone.Mandos: return new Vector3(-6.5f, 0f, -4.5f);
+                case HullZone.Sensores: return new Vector3(6.5f, 0f, -4.5f);
+                case HullZone.Maquinas: return new Vector3(-6.5f, 0f, -4.5f);
+                case HullZone.Informacion: return new Vector3(6.5f, 0f, -4.5f);
+                case HullZone.Gancho: return new Vector3(-16f, 0f, -5f);
+                default: return new Vector3(0f, 0f, -4f);
             }
         }
 
@@ -420,7 +455,7 @@ namespace SonarCrew.EditorTools
 
         // ------------------------------------------------------------- sistemas
 
-        private static PowerSystem BuildSystems(Transform systems, Palette palette)
+        private static PowerSystem BuildSystems(Transform systems, Transform roomsRoot, Palette palette)
         {
             GameObject powerObject = new GameObject("RedElectrica");
             powerObject.transform.SetParent(systems, false);
@@ -437,87 +472,54 @@ namespace SonarCrew.EditorTools
             hudObject.transform.SetParent(systems, false);
             hudObject.AddComponent<StationHudInstaller>();
 
-            // Hito 4: el gancho es equipo del casco y cuelga por debajo del suelo,
-            // en el marco estático del interior (nunca de un transform móvil).
-            BuildGrappleRig(systems, palette);
+            // Hito 5: la integridad del casco vive aquí, en el interior estático.
+            // El DamageSystem del proxy escribe en ella y las estaciones, las fugas
+            // y la derrota cuelgan de este estado.
+            IntegrityState integrity = BuildIntegrity(systems, roomsRoot);
+            BuildFlooding(systems, integrity, palette);
 
             return powerSystem;
         }
 
-        /// <summary>
-        /// Gancho del hito 4: cable, punta y cámara fija por debajo del suelo del
-        /// casco. La estación de la sala del gancho lo acciona en remoto y cede su
-        /// vista al ocupante, igual que el periscopio.
-        /// </summary>
-        private static void BuildGrappleRig(Transform systems, Palette palette)
+        /// <summary>Estado de integridad con las cinco salas ya cableadas.</summary>
+        private static IntegrityState BuildIntegrity(Transform systems, Transform roomsRoot)
         {
-            GameObject rig = new GameObject("GanchoRecolector");
-            rig.transform.SetParent(systems, false);
-            rig.transform.localPosition = new Vector3(0f, HookDropBelowFloor, 0f);
-            GrappleHook hook = rig.AddComponent<GrappleHook>();
+            GameObject integrityObject = new GameObject("Integridad");
+            integrityObject.transform.SetParent(systems, false);
+            IntegrityState integrity = integrityObject.AddComponent<IntegrityState>();
 
-            GameObject cable = CreateBox(rig.transform, "Cable", new Vector3(0f, -HookMaxDepth * 0.5f, 0f),
-                new Vector3(0.1f, HookMaxDepth, 0.1f), Quaternion.identity, palette.Accent);
-
-            GameObject head = new GameObject("Punta");
-            head.transform.SetParent(rig.transform, false);
-            head.transform.localPosition = new Vector3(0f, -HookMaxDepth, 0f);
-            CreateBox(head.transform, "Garfio", new Vector3(0f, -0.05f, 0f), new Vector3(0.45f, 0.3f, 0.45f), Quaternion.identity, palette.Body);
-            CreateBox(head.transform, "PuaA", new Vector3(-0.28f, -0.32f, 0f), new Vector3(0.08f, 0.32f, 0.08f), Quaternion.Euler(0f, 0f, -25f), palette.Accent);
-            CreateBox(head.transform, "PuaB", new Vector3(0.28f, -0.32f, 0f), new Vector3(0.08f, 0.32f, 0.08f), Quaternion.Euler(0f, 0f, 25f), palette.Accent);
-
-            // Vista fija bajo el casco: muestra el cable, la punta y el fondo. No la
-            // mueve el jugador; solo se enciende mientras ocupa la estación.
-            GameObject cameraObject = new GameObject("CamaraGancho", typeof(Camera));
-            cameraObject.transform.SetParent(rig.transform, false);
-            cameraObject.transform.localPosition = HookCameraOffset;
-            cameraObject.transform.LookAt(rig.transform.TransformPoint(HookCameraTarget));
-            Camera viewCamera = cameraObject.GetComponent<Camera>();
-            viewCamera.enabled = false;
-            viewCamera.fieldOfView = 70f;
-            viewCamera.nearClipPlane = 0.05f;
-            viewCamera.farClipPlane = 120f;
-
-            // El gancho no es física: los primitivos traen collider y no debe chocar.
-            foreach (Collider collider in rig.GetComponentsInChildren<Collider>(true))
-                Object.DestroyImmediate(collider);
-
-            // Capa del casco: su propia cámara la dibuja y el sónar la ignora.
-            int hullLayer = LayerMask.NameToLayer("HullProxy");
-            if (hullLayer >= 0)
-            {
-                foreach (Transform child in rig.GetComponentsInChildren<Transform>(true))
-                    child.gameObject.layer = hullLayer;
-            }
-
-            SerializedObject serialized = new SerializedObject(hook);
-            serialized.FindProperty("cable").objectReferenceValue = cable.transform;
-            serialized.FindProperty("hookHead").objectReferenceValue = head.transform;
-            serialized.FindProperty("viewCamera").objectReferenceValue = viewCamera;
-            serialized.FindProperty("maxDepth").floatValue = HookMaxDepth;
-            serialized.FindProperty("winchSpeed").floatValue = HookWinchSpeed;
-            serialized.FindProperty("captureRadius").floatValue = HookCaptureRadius;
-            SetLayerMask(serialized, "worldMask", new[] { "World", "Hazard", "HullProxy" });
+            SerializedObject serialized = new SerializedObject(integrity);
+            SerializedProperty rooms = serialized.FindProperty("rooms");
+            rooms.arraySize = 5;
+            for (int i = 0; i < 5; i++)
+                rooms.GetArrayElementAtIndex(i).objectReferenceValue = FindRoom(roomsRoot, (HullZone)i);
             serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            return integrity;
         }
 
-        /// <summary>Escribe una máscara de capas por nombre (el campo se serializa como m_Bits).</summary>
-        private static void SetLayerMask(SerializedObject serialized, string fieldName, string[] layerNames)
+        /// <summary>
+        /// Inundación y agua visible (hito 5): el nivel es único para todo el casco,
+        /// así que el plano de agua es uno solo y atraviesa las salas al subir.
+        /// </summary>
+        private static void BuildFlooding(Transform systems, IntegrityState integrity, Palette palette)
         {
-            SerializedProperty property = serialized.FindProperty(fieldName + ".m_Bits") ?? serialized.FindProperty(fieldName);
-            if (property == null)
-            {
-                Debug.LogWarning("[Hito 4] Máscara no encontrada: " + fieldName);
-                return;
-            }
+            GameObject water = CreateBox(systems, "Agua", new Vector3(0f, -0.35f, 0f),
+                new Vector3(HullInner * 2f - 0.6f, 0.06f, HullInner * 2f - 0.6f),
+                Quaternion.identity, palette.Water);
+            Object.DestroyImmediate(water.GetComponent<Collider>());
 
-            int mask = 0;
-            foreach (string layerName in layerNames)
-            {
-                int layer = LayerMask.NameToLayer(layerName);
-                if (layer >= 0) mask |= 1 << layer;
-            }
-            property.intValue = mask;
+            int interiorLayer = LayerMask.NameToLayer("Interior");
+            if (interiorLayer >= 0)
+                water.layer = interiorLayer;
+
+            FloodWaterVisual visual = water.AddComponent<FloodWaterVisual>();
+            visual.Configure(water.transform, -0.35f, 2.2f);
+
+            GameObject floodingObject = new GameObject("Inundacion");
+            floodingObject.transform.SetParent(systems, false);
+            FloodingSystem flooding = floodingObject.AddComponent<FloodingSystem>();
+            flooding.Configure(Hito5Setup.EnsureWaterConfig(), Hito5Setup.EnsureDamageConfig(), integrity);
         }
 
         private static void WireEngineRoom(Transform roomsRoot, Transform systems, PowerSystem powerSystem)
@@ -668,24 +670,13 @@ namespace SonarCrew.EditorTools
             CreateCylinder(root.transform, "Base", new Vector3(0f, 0.5f, 0f), new Vector3(0.9f, 0.5f, 0.9f), Quaternion.identity, palette.Body);
             CreateBox(root.transform, "Pedestal", new Vector3(0f, 0.35f, 0f), new Vector3(0.6f, 0.7f, 0.6f), Quaternion.identity, palette.Body);
 
-            GameObject head = new GameObject("Cabeza");
-            head.transform.SetParent(root.transform, false);
-            head.transform.localPosition = new Vector3(0f, 1.05f, 0f);
-            CreateCylinder(head.transform, "Tubo", new Vector3(0f, 1.6f, 0f), new Vector3(0.2f, 1.6f, 0.2f), Quaternion.identity, palette.Accent);
-            CreateBox(head.transform, "Optica", new Vector3(0f, 3.1f, 0.16f), new Vector3(0.5f, 0.3f, 0.4f), Quaternion.identity, palette.Body);
-            CreateBox(head.transform, "Lente", new Vector3(0f, 3.1f, 0.38f), new Vector3(0.3f, 0.18f, 0.06f), Quaternion.identity, palette.Screen);
+            // El mástil y la cámara del periscopio cuelgan del casco (`PeriscopeRig`,
+            // montado por `PeriscopeSetup` en Bootstrap). En la sala solo queda el
+            // ocular desde el que la tripulación mira.
+            CreateCylinder(root.transform, "Ocular", new Vector3(0f, 1.1f, 0f), new Vector3(0.26f, 0.4f, 0.26f), Quaternion.identity, palette.Accent);
+            CreateBox(root.transform, "Optica", new Vector3(0f, 1.42f, 0.14f), new Vector3(0.42f, 0.26f, 0.34f), Quaternion.identity, palette.Body);
+            CreateBox(root.transform, "Lente", new Vector3(0f, 1.42f, 0.32f), new Vector3(0.26f, 0.16f, 0.06f), Quaternion.identity, palette.Screen);
 
-            GameObject cameraObject = new GameObject("CamaraPeriscopio", typeof(Camera));
-            cameraObject.transform.SetParent(head.transform, false);
-            cameraObject.transform.localPosition = new Vector3(0f, 3.1f, 0.45f);
-            Camera periscopeCamera = cameraObject.GetComponent<Camera>();
-            periscopeCamera.enabled = false;
-            periscopeCamera.fieldOfView = 50f;
-            periscopeCamera.nearClipPlane = 0.05f;
-            periscopeCamera.farClipPlane = 400f;
-
-            SetObjectField(station, "periscopeHead", head.transform);
-            SetObjectField(station, "periscopeCamera", periscopeCamera);
             return root;
         }
 
@@ -836,8 +827,42 @@ namespace SonarCrew.EditorTools
                 Wall = EnsureMaterial("InteriorWall", new Color(0.30f, 0.33f, 0.36f), 0.55f, 0.35f),
                 Body = EnsureMaterial("StationBody", new Color(0.20f, 0.23f, 0.26f), 0.7f, 0.45f),
                 Accent = EnsureMaterial("StationAccent", new Color(0.62f, 0.66f, 0.7f), 0.35f, 0.6f),
-                Screen = EnsureMaterial("StationScreen", new Color(0.14f, 0.62f, 0.66f), 0.1f, 0.9f)
+                Screen = EnsureMaterial("StationScreen", new Color(0.14f, 0.62f, 0.66f), 0.1f, 0.9f),
+                Leak = EnsureMaterial("LeakMark", new Color(1f, 0.45f, 0.15f), 0.1f, 0.8f),
+                Water = EnsureWaterMaterial()
             };
+        }
+
+        /// <summary>
+        /// Agua del interior: URP/Lit en modo transparente, para poder ver las salas
+        /// a través del nivel que sube.
+        /// </summary>
+        private static Material EnsureWaterMaterial()
+        {
+            string path = MaterialFolder + "/FloodWater.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+
+            if (material == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) shader = Shader.Find("Standard");
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.SetColor("_BaseColor", new Color(0.16f, 0.52f, 0.82f, 0.45f));
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.9f);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static Material EnsureMaterial(string name, Color color, float metallic, float smoothness)

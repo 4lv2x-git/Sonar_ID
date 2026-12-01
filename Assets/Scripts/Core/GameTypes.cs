@@ -21,4 +21,16 @@ namespace SonarCrew.Core
         Grave = 2,
         Extremo = 3
     }
+
+    /// <summary>Motivo por el que se pierde la partida.</summary>
+    public enum DefeatReason
+    {
+        None = 0,
+
+        /// <summary>Daño extremo del casco: el submarino se hunde.</summary>
+        ExtremeDamage = 1,
+
+        /// <summary>El agua ha llenado el submarino por fugas sin reparar.</summary>
+        Flooding = 2
+    }
 }

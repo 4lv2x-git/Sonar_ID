@@ -20,6 +20,7 @@ namespace SonarCrew.Stations
         [SerializeField] private float leverTiltDegrees = 35f;
 
         private ISubmarineControls _controls;
+        private BowViewRig _bowView;
         private float _throttle;
         private float _vertical;
 
@@ -35,6 +36,17 @@ namespace SonarCrew.Stations
             }
         }
 
+        /// <summary>Vista de proa del casco: se cede a quien lleva las palancas.</summary>
+        private BowViewRig BowView
+        {
+            get
+            {
+                if (_bowView == null && ServiceLocator.TryGet(out BowViewRig found))
+                    _bowView = found;
+                return _bowView;
+            }
+        }
+
         public override string StatusText =>
             "Avance " + _throttle.ToString("+0.00;-0.00;0.00") +
             "   Cota " + _vertical.ToString("+0.00;-0.00;0.00");
@@ -42,9 +54,23 @@ namespace SonarCrew.Stations
         public override string OperateHint =>
             "Stick derecho ▲▼ avance · ◄► cota · [Y] soltar o aléjate";
 
-        protected override void OnOccupied(CrewController crew) => Apply(0f, 0f);
+        protected override void OnOccupied(CrewController crew)
+        {
+            Apply(0f, 0f);
 
-        protected override void OnReleased(CrewController crew) => Apply(0f, 0f);
+            BowViewRig view = BowView;
+            if (view != null)
+                view.CedeTo(crew);
+        }
+
+        protected override void OnReleased(CrewController crew)
+        {
+            Apply(0f, 0f);
+
+            BowViewRig view = BowView;
+            if (view != null)
+                view.Release();
+        }
 
         protected override void OnOperate(InputRouter router, int slotIndex)
         {

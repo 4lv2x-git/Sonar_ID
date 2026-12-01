@@ -1,4 +1,5 @@
 using UnityEngine;
+using SonarCrew.Core;
 
 namespace SonarCrew.Environment
 {
@@ -8,8 +9,10 @@ namespace SonarCrew.Environment
     /// impulso de explosión de MineConfig en el punto de contacto (para que la
     /// detonación también imprima rotación, como el resto de colisiones, §5) y
     /// se desactiva. VFX y audio llegan con el hito 6b.
+    /// La detonación también cuenta como daño: el <c>DamageSystem</c> del hito 5
+    /// suma este impulso al del contacto, que por sí solo solo mide el roce.
     /// </summary>
-    public class Mine : MonoBehaviour
+    public class Mine : MonoBehaviour, IExplosive
     {
         [Header("Configuración (ScriptableObject)")]
         [SerializeField] private MineConfig config;
@@ -19,6 +22,9 @@ namespace SonarCrew.Environment
         [SerializeField] private LayerMask hullMask = 0;
 
         private bool _detonated;
+
+        /// <summary>Impulso que la explosión aplica al casco (contrato de daño).</summary>
+        public float BlastImpulse => config != null ? config.impulse : 0f;
 
         private void OnCollisionEnter(Collision collision)
         {

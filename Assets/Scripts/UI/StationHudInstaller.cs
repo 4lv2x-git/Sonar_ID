@@ -35,6 +35,11 @@ namespace SonarCrew.UI
             // La victoria la comparte toda la tripulación: una sola pantalla.
             if (GetComponent<VictoryHUD>() == null)
                 gameObject.AddComponent<VictoryHUD>();
+
+            // El estado del casco (agua, salas, chapas) también es común al
+            // submarino, así que hay un único panel y no uno por jugador.
+            if (GetComponent<IntegrityHUD>() == null)
+                gameObject.AddComponent<IntegrityHUD>();
         }
     }
 }

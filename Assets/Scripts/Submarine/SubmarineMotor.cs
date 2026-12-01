@@ -150,10 +150,9 @@ namespace SonarCrew.Submarine
             float maxDegrees = config != null ? config.MaxAngularSpeed : 45f;
             float dt = Time.fixedDeltaTime;
 
-            // Timón: gira el casco alrededor de SU eje vertical (transform.up),
-            // no del eje del mundo: si una colisión cabecea o escora el casco,
-            // el yaw debe seguir siendo yaw. Solo se limita la guiñada; los giros
-            // que la colisión haya impreso en el resto de ejes se conservan.
+            // Timón: gira el casco alrededor de SU eje vertical (transform.up). El
+            // casco lleva cabeceo y escora congelados en el Rigidbody, así que este
+            // eje es siempre la vertical y solo queda limitar la guiñada.
             float accelRad = wheel * wheelTorque * Mathf.Deg2Rad * dt;
             float omegaAlong = Vector3.Dot(_hull.angularVelocity, transform.up);
             float omegaMax = maxDegrees * Mathf.Deg2Rad;

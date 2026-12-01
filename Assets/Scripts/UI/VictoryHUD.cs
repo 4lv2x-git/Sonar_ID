@@ -1,13 +1,16 @@
 using UnityEngine;
 using UnityEngine.UI;
 using SonarCrew.Core;
+using SonarCrew.Submarine;
 
 namespace SonarCrew.UI
 {
     /// <summary>
-    /// Pantalla de resultado (hito 4): se muestra cuando `GameFlow` pasa a victoria
-    /// y recuerda cómo reiniciar. Se construye en tiempo de ejecución, como el resto
-    /// del HUD provisional, para no depender de prefabs ni de TextMeshPro.
+    /// Pantalla de resultado (hito 4 y 5): victoria al recuperar el tesoro y
+    /// derrota por daño extremo o inundación. Se muestra cuando `GameFlow` deja
+    /// de estar jugando y recuerda cómo reiniciar. Se construye en tiempo de
+    /// ejecución, como el resto del HUD provisional, para no depender de prefabs
+    /// ni de TextMeshPro.
     /// </summary>
     public class VictoryHUD : MonoBehaviour
     {
@@ -17,6 +20,7 @@ namespace SonarCrew.UI
 
         private Canvas _canvas;
         private Text _title;
+        private Text _subtitle;
         private Text _hint;
 
         private void Awake()
@@ -27,8 +31,42 @@ namespace SonarCrew.UI
 
         private void Update()
         {
-            bool victory = ServiceLocator.TryGet(out GameFlow flow) && flow.State == GameState.Victory;
-            SetVisible(victory);
+            GameState state = ServiceLocator.TryGet(out GameFlow flow) ? flow.State : GameState.Boot;
+
+            if (state == GameState.Victory)
+            {
+                SetText(_title, "¡TESORO RECUPERADO!");
+                _title.color = new Color(1f, 0.84f, 0.35f);
+                SetText(_subtitle, "La tripulación vuelve a casa con el cofre.");
+                SetVisible(true);
+            }
+            else if (state == GameState.Defeat)
+            {
+                SetText(_title, "SUBMARINO PERDIDO");
+                _title.color = new Color(1f, 0.42f, 0.35f);
+                SetText(_subtitle, DescribeDefeat());
+                SetVisible(true);
+            }
+            else
+            {
+                SetVisible(false);
+            }
+        }
+
+        private static string DescribeDefeat()
+        {
+            if (!ServiceLocator.TryGet(out IntegrityState integrity))
+                return "El casco no ha resistido.";
+
+            switch (integrity.DefeatReason)
+            {
+                case DefeatReason.Flooding:
+                    return "El agua ha llenado el submarino: no queda aire.";
+                case DefeatReason.ExtremeDamage:
+                    return "El casco se ha partido en dos: no hay nada que hacer.";
+                default:
+                    return "El casco no ha resistido.";
+            }
         }
 
         private void SetVisible(bool visible)
@@ -39,7 +77,7 @@ namespace SonarCrew.UI
 
         private void Build()
         {
-            GameObject canvasObject = new GameObject("HUD_Victoria", typeof(Canvas), typeof(CanvasScaler));
+            GameObject canvasObject = new GameObject("HUD_Resultado", typeof(Canvas), typeof(CanvasScaler));
             canvasObject.transform.SetParent(transform, false);
 
             _canvas = canvasObject.GetComponent<Canvas>();
@@ -64,11 +102,13 @@ namespace SonarCrew.UI
             backdropImage.raycastTarget = false;
 
             _title = CreateText(backdrop.transform, "Titulo", 64, new Color(1f, 0.84f, 0.35f), TextAnchor.MiddleCenter);
-            Anchor(_title.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 40f), new Vector2(0f, 110f));
-            _title.text = "¡TESORO RECUPERADO!";
+            Anchor(_title.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 70f), new Vector2(0f, 110f));
+
+            _subtitle = CreateText(backdrop.transform, "Motivo", 28, new Color(0.88f, 0.93f, 1f), TextAnchor.MiddleCenter);
+            Anchor(_subtitle.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -10f), new Vector2(0f, 60f));
 
             _hint = CreateText(backdrop.transform, "Ayuda", 30, Color.white, TextAnchor.MiddleCenter);
-            Anchor(_hint.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -60f), new Vector2(0f, 60f));
+            Anchor(_hint.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -90f), new Vector2(0f, 60f));
             _hint.text = "[Y] volver a jugar";
         }
 
@@ -96,6 +136,12 @@ namespace SonarCrew.UI
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = offset;
             rect.sizeDelta = size;
+        }
+
+        private static void SetText(Text target, string value)
+        {
+            if (target != null && target.text != value)
+                target.text = value;
         }
 
         private static Font HudFont

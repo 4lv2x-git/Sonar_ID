@@ -151,6 +151,18 @@ namespace SonarCrew.UI
                 return;
             }
 
+            // Fuga cercana (hito 5): el aviso de reparación manda sobre la estación,
+            // porque es lo urgente y solo aparece dentro de una sala dañada.
+            RepairPoint repair = crew.CurrentRepairPoint;
+            if (repair != null && repair.NeedsRepair)
+            {
+                SetText(_promptText, repair.Repairing
+                    ? repair.Prompt + " · " + Mathf.RoundToInt(repair.Progress01 * 100f) + "%"
+                    : repair.Prompt);
+                _promptText.color = new Color(1f, 0.72f, 0.42f);
+                return;
+            }
+
             IStation focused = crew.CurrentStation;
             if (focused == null)
             {

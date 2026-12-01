@@ -5,11 +5,11 @@ using SonarCrew.Environment;
 namespace SonarCrew.Stations
 {
     /// <summary>
-    /// Gancho recolector (hito 4). Es equipo del casco y vive en el marco estático
-    /// del interior, como el periscopio: cuelga por debajo del suelo y el mundo se
-    /// desplaza a su alrededor. La estación de la sala del gancho lo acciona en
-    /// remoto y cede su vista al ocupante a través de <see cref="ViewCamera"/>.
-    /// Captura el único tesoro del mapa cuando la punta entra en su radio.
+    /// Gancho recolector (hito 4). Es equipo del casco, como el periscopio:
+    /// cuelga por debajo del centro del `SubmarineProxy` y navega con él. La
+    /// estación de la sala del gancho lo acciona en remoto y cede su vista al
+    /// ocupante a través de <see cref="ViewCamera"/>. Captura el único tesoro
+    /// del mapa (la perla de `TreasureSpot`) cuando la punta entra en su radio.
     /// </summary>
     public class GrappleHook : MonoBehaviour
     {
@@ -107,8 +107,8 @@ namespace SonarCrew.Stations
         }
 
         /// <summary>
-        /// Distancia de la punta al tesoro en metros. Falso si ya no queda tesoro o
-        /// si el gancho todavía no tiene punta.
+        /// Distancia de la punta a la superficie del tesoro en metros. Falso si
+        /// ya no queda tesoro o si el gancho todavía no tiene punta.
         /// </summary>
         public bool TryGetTreasureDistance(out float meters)
         {
@@ -117,7 +117,7 @@ namespace SonarCrew.Stations
             if (target == null || target.IsRecovered || hookHead == null)
                 return false;
 
-            meters = Vector3.Distance(hookHead.position, target.transform.position);
+            meters = target.DistanceTo(hookHead.position);
             return true;
         }
 
@@ -127,7 +127,7 @@ namespace SonarCrew.Stations
 
             TreasureCollectible target = Treasure;
             if (target == null || target.IsRecovered) return;
-            if ((hookHead.position - target.transform.position).sqrMagnitude > captureRadius * captureRadius) return;
+            if (target.DistanceTo(hookHead.position) > captureRadius) return;
 
             if (target.TryRecover())
                 target.AttachTo(hookHead);
